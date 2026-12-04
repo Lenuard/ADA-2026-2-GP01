@@ -1,5 +1,7 @@
 # Local (demo y pruebas): Python >= 3.10. El paquete busqueda/ es Python puro.
 pytest
+# experimentos.py (mediciones de T(n) y gráficas):
+matplotlib
 
 # Colab (notebooks, Python 3.12, GPU T4): los instala la celda 1 de cada notebook.
 #   bitsandbytes>=0.46.1 transformers accelerate nltk spacy emoji langdetect immutabledict

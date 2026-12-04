@@ -14,7 +14,8 @@ RANURAS = ["rol", "estrategia", "formato", "estilo", "cierre"]
 # Opciones por ranura en `oraculo.CATALOGO` (ocho cada una).
 N_OPCIONES = 8
 
-# Copia de `oraculo.TEMPERATURAS`. La primera entrega deja la temperatura en 0.0.
+# Copia de `oraculo.TEMPERATURAS`. La primera entrega deja la temperatura en 0.0;
+# la variante 1 la vuelve una decisión más (`con_temperaturas`).
 TEMPERATURAS = [0.0, 0.3, 0.7]
 TEMPERATURA = 0.0
 
@@ -56,6 +57,17 @@ def espacio_reducido(opciones, temperatura=TEMPERATURA):
         dict(zip(RANURAS, (int(i) for i in combo)), temperatura=temperatura)
         for combo in itertools.product(*listas)
     ]
+
+
+def con_temperaturas(configs, temperaturas=TEMPERATURAS):
+    """Variante 1: cada config repetida con cada temperatura.
+
+    La temperatura pasa a ser una sexta decisión con |T| niveles, así que el
+    espacio queda en |C|·|T| configs (98 304 sobre el catálogo completo con las
+    tres de `TEMPERATURAS`). El orden es config por config, con sus
+    temperaturas seguidas.
+    """
+    return [{**c, "temperatura": t} for c in configs for t in temperaturas]
 
 
 def vecinos(config, ranura, opciones):

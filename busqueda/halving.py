@@ -13,6 +13,11 @@ sobrevivientes se comparan siempre sobre el mismo lote. Por eso hay dos cuentas:
   |C|·n0·log₂|C|, porque cada ronda cuesta |S_r|·n_r = (|C|/2^r)·n0·2^r = |C|·n0.
 - real: lo que cobra `OraculoContado`. Es menor, porque las primeras n_{r−1}
   instancias de un sobreviviente ya estaban pagadas.
+
+Con `n_max` (usado en la variante 1, donde |C| = 96 no cabe en 100 instancias
+con un n0 razonable) la muestra deja de duplicarse al llegar a n_max:
+n_r = mín(n0·2^r, n_max). Las rondas topadas siguen descartando la mitad,
+pero sobre instancias ya pagadas, así que su costo real es 0.
 """
 
 import math
@@ -25,8 +30,11 @@ def rondas(n_configs):
     return math.ceil(math.log2(n_configs)) if n_configs > 1 else 0
 
 
-def successive_halving(oraculo, configs, instancias, n0, semilla=1):
+def successive_halving(oraculo, configs, instancias, n0, semilla=1, n_max=None):
     """Devuelve la sobreviviente y las cuentas para contrastar con la fórmula.
+
+    Sin `n_max`, lanza ValueError si la última ronda pide más instancias de las
+    que hay. Con `n_max`, la muestra se topa en mín(n_max, len(instancias)).
 
     Returns
     -------
@@ -37,11 +45,15 @@ def successive_halving(oraculo, configs, instancias, n0, semilla=1):
     """
     vivos = [dict(c) for c in configs]
     R = rondas(len(vivos))
-    n_max = n0 * 2 ** (R - 1) if R else n0
-    if n_max > len(instancias):
-        raise ValueError(
-            f"la última ronda pide {n_max} instancias y hay {len(instancias)}: baje n0"
-        )
+    if n_max is None:
+        pide = n0 * 2 ** (R - 1) if R else n0
+        if pide > len(instancias):
+            raise ValueError(
+                f"la última ronda pide {pide} instancias y hay {len(instancias)}: baje n0"
+            )
+        tope = pide
+    else:
+        tope = min(n_max, len(instancias))
 
     salida = {
         "config": vivos[0] if len(vivos) == 1 else None,
@@ -54,7 +66,7 @@ def successive_halving(oraculo, configs, instancias, n0, semilla=1):
     }
     try:
         for r in range(R):
-            n_r = n0 * 2 ** r
+            n_r = min(n0 * 2 ** r, tope)
             lote = instancias[:n_r]
             puntajes = [
                 (oraculo.evaluar(c, lote, semilla=semilla).precision, c) for c in vivos

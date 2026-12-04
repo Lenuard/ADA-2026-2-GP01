@@ -1,5 +1,5 @@
 """
-demo.py — los cuatro algoritmos en CPU, sobre el oráculo sintético.
+demo.py — los cuatro algoritmos y sus variantes en CPU, sobre el oráculo sintético.
 
     python demo.py
 
@@ -14,9 +14,11 @@ from busqueda import (
     OraculoContado,
     backtracking,
     comparar_repartos,
+    con_temperaturas,
     descenso_coordenadas,
     diagnosticar,
     espacio_reducido,
+    recocido_simulado,
     successive_halving,
 )
 from busqueda.sintetico import OraculoSintetico
@@ -69,12 +71,27 @@ def main():
           f"iteraciones {r['iteraciones']}, convergió {r['convergio']}")
     finales.append(("coordenadas", r["config"]))
 
-    print("    Alg. 4 reparto (precisión de la ganadora en las 100 instancias)")
-    print("        B     uniforme  adaptativo")
+    print("    Alg. 4 reparto (precisión de la ganadora en las 100 instancias; UCB1 es la variante 2)")
+    print("        B     uniforme  adaptativo   ucb1")
     filas = comparar_repartos(oraculo, C, inst, [160, 480, 960, 1600])
     for B_i in sorted({f["B"] for f in filas}):
         p = {f["metodo"]: f["precision_referencia"] for f in filas if f["B"] == B_i}
-        print(f"     {B_i:5}    {p.get('uniforme', float('nan')):6.1%}     {p.get('adaptativo', float('nan')):6.1%}")
+        print(f"     {B_i:5}    {p.get('uniforme', float('nan')):6.1%}     {p.get('adaptativo', float('nan')):6.1%}"
+              f"     {p.get('ucb1', float('nan')):6.1%}")
+
+    # Variantes 1 y 3 (la 2 ya va en la tabla de repartos)
+    print("\n    Variantes")
+    Ct = con_temperaturas(C)
+    cont = OraculoContado(oraculo, B, "v1")
+    r = successive_halving(cont, Ct, inst, 6, n_max=len(inst))
+    print(f"    V1 SH + temperatura ({len(Ct)} configs)  {r['precision']:6.1%}  consultas {cont.consultas:5}  "
+          f"temperatura ganadora {r['config']['temperatura']}")
+    finales.append(("v1_halving_temperatura", r["config"]))
+    cont = OraculoContado(oraculo, B, "v3")
+    r = recocido_simulado(cont, inst[:50], finales[0][1], max_iter=30)
+    print(f"    V3 recocido (8 opciones/ranura)  {r['precision']:6.1%}  consultas {cont.consultas:5}  "
+          f"(en 50 inst) aceptados {r['aceptados']}/{r['iteraciones']}")
+    finales.append(("v3_recocido", r["config"]))
 
     # (c) mejor observada y (d) validación
     medidas = [(n, c, oraculo.evaluar(c, inst).precision) for n, c in finales]

@@ -18,14 +18,20 @@ una hoja buena y podar más.
 
 Costo: cada nodo visitado cuesta n consultas. En el peor caso (sin poda) se
 visitan Σ_{d=1..5} k^d = O(k⁵) = O(|C|) nodos, es decir T = O(|C|·n).
+
+`fuerza_bruta` evalúa todas las hojas y cuesta exactamente |C|·n: es la
+referencia contra la que se mide cuánto poda el backtracking.
 """
 
 from .espacio import RANURAS, config_vacia, ordenar
 from .presupuesto import PresupuestoAgotado
 
 
-def backtracking(oraculo, opciones, instancias, semilla=1):
+def backtracking(oraculo, opciones, instancias, semilla=1, ranuras=RANURAS):
     """Explora `espacio_reducido(opciones)` con poda por la cota parcial.
+
+    `ranuras` fija el orden del árbol; por defecto, las cinco del oráculo.
+    Otro valor sirve para medir el crecimiento en k con el oráculo sintético.
 
     Returns
     -------
@@ -40,9 +46,9 @@ def backtracking(oraculo, opciones, instancias, semilla=1):
         return oraculo.evaluar(config, instancias, semilla=semilla).precision
 
     def visitar(parcial, nivel):
-        if nivel == len(RANURAS):
+        if nivel == len(ranuras):
             return
-        ranura = RANURAS[nivel]
+        ranura = ranuras[nivel]
         hijos = []
         for o in opciones[ranura]:
             hijo = {**parcial, ranura: int(o)}
@@ -52,14 +58,33 @@ def backtracking(oraculo, opciones, instancias, semilla=1):
             if cota <= estado["precision"]:
                 estado["podas"] += 1
                 continue
-            if nivel == len(RANURAS) - 1:
-                estado["config"], estado["precision"] = ordenar(hijo), cota
+            if nivel == len(ranuras) - 1:
+                hoja = ordenar(hijo) if ranuras == RANURAS else dict(hijo)
+                estado["config"], estado["precision"] = hoja, cota
             else:
                 visitar(hijo, nivel + 1)
 
     # La raíz no se mide: su cota no poda nada mientras no haya una hoja.
     try:
         visitar(config_vacia(), 0)
+    except PresupuestoAgotado:
+        estado["agotado"] = True
+    return estado
+
+
+def fuerza_bruta(oraculo, configs, instancias, semilla=1):
+    """Evalúa todas las configs con todas las instancias: T = |C|·n exacto.
+
+    Devuelve la de mayor precisión (la primera, si hay empate) y cuántas
+    evaluó, con las mismas llaves que `backtracking`.
+    """
+    estado = {"config": None, "precision": -1.0, "nodos": 0, "podas": 0, "agotado": False}
+    try:
+        for c in configs:
+            estado["nodos"] += 1
+            p = oraculo.evaluar(c, instancias, semilla=semilla).precision
+            if p > estado["precision"]:
+                estado["config"], estado["precision"] = dict(c), p
     except PresupuestoAgotado:
         estado["agotado"] = True
     return estado

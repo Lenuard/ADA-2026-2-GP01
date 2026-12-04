@@ -19,6 +19,16 @@ solo puede romper más familias. Por eso la cota del backtracking es exacta acá
 Con `ruido > 0`, una instancia que pasaría falla con esa probabilidad (de
 forma determinista por config, instancia y semilla) y la monotonía se pierde,
 igual que con el LLM real.
+
+La temperatura de generación (variante 1) suma ruido: con temperatura t, una
+instancia que pasaría falla además con probabilidad `efecto_temperatura`·t, y
+el sorteo depende de la semilla, como el muestreo de tokens del modelo real.
+El modelo es una suposición, no una medición: el notebook de variantes mide el
+efecto real de la temperatura con el LLM.
+
+`ranuras` permite cambiar el número de categorías k. Con k distinto de 5 las
+configs no son entregables, pero sirven para medir cómo crece el backtracking
+cuando k es parte de la entrada, que es el caso de la reducción.
 """
 
 import random
@@ -89,29 +99,38 @@ class OraculoSintetico:
         Fija qué opción es la limpia en cada ranura y qué rompe cada una.
     ruido:
         Probabilidad de que una instancia que pasaría falle igual.
+    ranuras:
+        Categorías del espacio (por defecto las cinco del oráculo).
+    efecto_temperatura:
+        Fallos extra por unidad de temperatura de generación.
     datos, validacion:
         Instancias por defecto de `evaluar` y partición de `validar`. Si no se
         dan, se generan 100 y 87, como en el repo del curso.
     """
 
     def __init__(self, familias=FAMILIAS, semilla=0, ruido=0.0, n_opciones=N_OPCIONES,
-                 datos=None, validacion=None):
+                 datos=None, validacion=None, ranuras=RANURAS, efecto_temperatura=0.2):
         if isinstance(familias, int):
             familias = [f"fam_{i:02d}" for i in range(familias)]
         self.familias = list(familias)
         self.ruido = ruido
+        self.ranuras = list(ranuras)
+        self.efecto_temperatura = efecto_temperatura
         rng = random.Random(semilla)
 
-        # Una limpia por ranura, en índices distintos: el patrón no se adivina.
-        indices = rng.sample(range(n_opciones), len(RANURAS))
-        self._limpia = dict(zip(RANURAS, indices))
+        # Una limpia por ranura, en índices distintos si caben: el patrón no se adivina.
+        if len(self.ranuras) <= n_opciones:
+            indices = rng.sample(range(n_opciones), len(self.ranuras))
+        else:
+            indices = [rng.randrange(n_opciones) for _ in self.ranuras]
+        self._limpia = dict(zip(self.ranuras, indices))
         self.rompe = {
             r: [
                 set() if o == self._limpia[r]
                 else set(rng.sample(self.familias, rng.randint(1, min(3, len(self.familias)))))
                 for o in range(n_opciones)
             ]
-            for r in RANURAS
+            for r in self.ranuras
         }
 
         self.datos = datos if datos is not None else generar_instancias(100, self.familias, semilla)
@@ -129,7 +148,7 @@ class OraculoSintetico:
     def rotas(self, config):
         """Familias que rompe la config: unión sobre las ranuras presentes."""
         out = set()
-        for r in RANURAS:
+        for r in self.ranuras:
             if r in config:
                 out |= self.rompe[r][config[r]]
         return out
@@ -139,6 +158,7 @@ class OraculoSintetico:
             instancias = self.datos
         h = huella(config)
         rotas = self.rotas(config)
+        temperatura = config.get("temperatura", 0.0)
         trazas, aciertos = [], 0
         for x in instancias:
             self._generados.add((h, x["id"], semilla))
@@ -147,6 +167,10 @@ class OraculoSintetico:
                 azar = random.Random(f"{h}|{x['id']}|{semilla}")
                 if azar.random() < self.ruido:
                     violo = x["ids"][0]
+            if violo is None and temperatura > 0:
+                azar = random.Random(f"temp|{h}|{x['id']}|{semilla}")
+                if azar.random() < self.efecto_temperatura * temperatura:
+                    violo = x["ids"][-1]
             if violo is None:
                 aciertos += 1
             else:

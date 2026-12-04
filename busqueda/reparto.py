@@ -6,6 +6,8 @@ reparto.py — Algoritmo 4: reparto uniforme frente a adaptativo con el mismo B.
 - Adaptativo: Successive Halving con el mayor n0 tal que el costo nominal
   |C|·n0·⌈log₂|C|⌉ quepa en B. Gasta poco en las configs que caen pronto y
   mucho en las finalistas.
+- UCB1 (variante 2, en `ucb.py`): reparte las B consultas una a una según
+  intervalos de confianza, sin rondas fijas.
 
 Con un B chico, el uniforme mide a todas con tan pocas instancias que el
 todo-o-nada las empata en 0.0. El adaptativo concentra la muestra donde hace
@@ -15,6 +17,7 @@ un lote de referencia que **no** se cobra, para ver la diferencia en datos.
 
 from .halving import rondas, successive_halving
 from .presupuesto import OraculoContado
+from .ucb import reparto_ucb1
 
 
 def reparto_uniforme(oraculo, configs, instancias, B, semilla=1):
@@ -49,8 +52,11 @@ def reparto_adaptativo(oraculo, configs, instancias, B, semilla=1):
             "n0": n0, "consultas": contado.consultas, "contador": contado}
 
 
-def comparar_repartos(oraculo, configs, instancias, Bs, referencia=None, semilla=1):
-    """Corre los dos repartos para cada B y mide a la ganadora en `referencia`.
+def comparar_repartos(oraculo, configs, instancias, Bs, referencia=None, semilla=1,
+                      metodos=("uniforme", "adaptativo", "ucb1"), paso_ucb=1):
+    """Corre los repartos de `metodos` para cada B y mide a la ganadora en `referencia`.
+
+    `paso_ucb` es el número de instancias por tirada de UCB1 (ver `ucb.py`).
 
     `referencia` por defecto es `instancias` completo. Se consulta sobre el
     oráculo sin contar, porque es la vara de medir y no parte de la búsqueda.
@@ -62,9 +68,11 @@ def comparar_repartos(oraculo, configs, instancias, Bs, referencia=None, semilla
         precision_referencia, consultas.
     """
     referencia = instancias if referencia is None else referencia
+    disponibles = {"uniforme": reparto_uniforme, "adaptativo": reparto_adaptativo,
+                   "ucb1": lambda *a, **kw: reparto_ucb1(*a, paso=paso_ucb, **kw)}
     filas = []
     for B in Bs:
-        for correr in (reparto_uniforme, reparto_adaptativo):
+        for correr in (disponibles[m] for m in metodos):
             try:
                 r = correr(oraculo, configs, instancias, B, semilla=semilla)
             except ValueError:
