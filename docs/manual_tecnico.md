@@ -1,8 +1,8 @@
-# Manual técnico · Proyecto Oráculo (ADAG1, Grupo 1) · solución base
+# Manual técnico · Proyecto Oráculo (ADAG1, Grupo 1)
 
-Lenuard · Análisis y Diseño de Algoritmos 2026-B · primera entrega (`v0.1-entrega1`)
+Lenuard · Análisis y Diseño de Algoritmos 2026-B · entrega final (`v1.0-final`); la primera entrega es `v0.1-entrega1`
 
-Este manual explica cómo está construida la solución base y cómo reproducir su ejecución. Sigue las secciones de la guía de primera entrega (§6).
+Este manual explica cómo está construida la solución base y cómo reproducir su ejecución. Las secciones 1 a 6 siguen la guía de la primera entrega (§6) y están actualizadas a la entrega final. La sección 7 describe las variantes, el presupuesto global y los experimentos de T(n). La sección 8 presenta los resultados de la corrida final en Colab.
 
 ---
 
@@ -12,7 +12,7 @@ Este manual explica cómo está construida la solución base y cómo reproducir 
 |---|---|---|
 | Lenguaje | Python ≥ 3.10 (probado con 3.14.4) | Python 3.12 (el de Colab) |
 | Sistema | Windows, Linux o macOS; solo CPU | Google Colab con GPU **T4** |
-| Dependencias | `pytest` (`requirements.txt`) | `bitsandbytes>=0.46.1`, `transformers`, `accelerate`, `nltk`, `spacy` + `en_core_web_sm`, `emoji`, `langdetect`, `immutabledict`; `torch`, `pandas` y `matplotlib` ya vienen en Colab |
+| Dependencias | `pytest` y `matplotlib` (`requirements.txt`) | `bitsandbytes>=0.46.1`, `transformers`, `accelerate`, `nltk`, `spacy` + `en_core_web_sm`, `emoji`, `langdetect`, `immutabledict`; `torch`, `pandas` y `matplotlib` ya vienen en Colab |
 | Datos externos | ninguno | `allenai/open-instruct` clonado en `/content/open-instruct` (verificadores IFEvalG) y datos de nltk |
 | Modelo | — | `qwen17b` → `Qwen/Qwen3-1.7B`, desde Hugging Face, sin login |
 
@@ -31,19 +31,26 @@ ADA-2026-2-GP01/
 ├── busqueda/             solución base (Python puro)
 │   ├── espacio.py        RANURAS, config_vacia, espacio_reducido, vecinos, ordenar,
 │   │                     validar_config, validar_entrega
-│   ├── presupuesto.py    OraculoContado (contador con tope B), PresupuestoAgotado
+│   │                     con_temperaturas
+│   ├── presupuesto.py    OraculoContado (contador con tope B, anidable y persistente),
+│   │                     PresupuestoAgotado
 │   ├── trazas.py         diagnosticar: efecto aislado de cada opción, k mejores por ranura
-│   ├── backtracking.py   Alg. 1
-│   ├── halving.py        Alg. 2
+│   ├── backtracking.py   Alg. 1 y fuerza_bruta
+│   ├── halving.py        Alg. 2 (y V1 con n_max)
 │   ├── coordenadas.py    Alg. 3
-│   ├── reparto.py        Alg. 4
+│   ├── reparto.py        Alg. 4: uniforme, adaptativo y UCB1
+│   ├── ucb.py            V2 · UCB1
+│   ├── recocido.py       V3 · recocido simulado
 │   └── sintetico.py      OraculoSintetico y generar_instancias
 ├── notebooks/
-│   ├── busqueda.ipynb    proceso de búsqueda documentado → entrega.json
+│   ├── variantes.ipynb   entrega final: variantes con el LLM → entrega.json
+│   ├── busqueda.ipynb    primera entrega: proceso de búsqueda documentado
 │   └── evaluacion.ipynb  evalúa entrega.json sobre los datos de prueba
-├── tests/test_busqueda.py
-├── demo.py               los 4 algoritmos sobre el oráculo sintético, en CPU
-├── entrega.json          config entregada (la genera busqueda.ipynb)
+├── tests/                test_busqueda.py (1.ª entrega), test_variantes.py (final)
+├── resultados/           registro_busqueda.csv, variantes/, experimentos/
+├── demo.py               los 4 algoritmos y las variantes sobre el sintético, en CPU
+├── experimentos.py       E1–E7: costo medido frente a T(n)
+├── entrega.json          config entregada (la genera variantes.ipynb)
 └── docs/manual_tecnico.md
 ```
 
@@ -89,12 +96,12 @@ La unidad de costo es la **consulta**: un par (config, instancia, semilla) que e
 - **Instancia**: dict con `id`, `prompt`, `ids` (familias de restricción), `kwargs` (argumentos de cada verificador), `restriccion` y `split`. Es el formato de `datos_visibles.json`. El sintético usa el mismo, sin `restriccion`.
 - **Resultado**: `precision` (float), `trazas` (lista de `{id, violo, salida}`, solo de los fallos) y `n`.
 - **Opciones conservadas**: dict ranura → lista de índices, del mejor al peor.
-- **Contador**: `OraculoContado.pagados` es un set de `(md5 de la config, id, semilla)`. `registro` es una lista de `{algoritmo, config, n, precision}` y `historial` una lista de precisiones (para `ayudas.curva`).
+- **Contador**: `OraculoContado.pagados` es un set de `(md5 de la config, id, semilla)`. `registro` es una lista de `{algoritmo, config, n, precision, nuevas}` (`nuevas` son los pares que esa evaluación pagó por primera vez) y `historial` una lista de precisiones (para `ayudas.curva`). Con `ruta`, `pagados` y `registro` se guardan en un JSON después de cada evaluación (escritura atómica: archivo temporal y `os.replace`).
 - **Oráculo sintético**: `rompe[ranura][opcion]` es el set de familias que esa opción rompe. Hay una opción limpia por ranura (set vacío), en índices distintos por ranura.
 
 ### 3.5 Condiciones de parada y presupuesto
 
-Los tres algoritmos de búsqueda capturan `PresupuestoAgotado`, devuelven la mejor config vista hasta ese momento y marcan `agotado = True`. `OraculoContado` lanza la excepción **antes** de consultar, así que ningún algoritmo gasta más de B (lo verifica `test_ningun_algoritmo_pasa_de_B`).
+Los tres algoritmos de búsqueda capturan `PresupuestoAgotado`, devuelven la mejor config vista hasta ese momento y marcan `agotado = True`. `OraculoContado` lanza la excepción **antes** de consultar, así que ningún algoritmo gasta más de B (lo verifica `test_ningun_algoritmo_pasa_de_B`). En la entrega final los contadores se anidan (§7.1): una evaluación se cobra en el contador del algoritmo y en el global, y la corta el primero que se quede sin presupuesto.
 
 ## 4. Uso
 
@@ -102,14 +109,15 @@ Los tres algoritmos de búsqueda capturan `PresupuestoAgotado`, devuelven la mej
 
 ```
 python -m pip install -r requirements.txt
-python demo.py              # los 4 algoritmos sobre el oráculo sintético
+python demo.py              # los 4 algoritmos y las variantes sobre el oráculo sintético
 python -m pytest tests/ -v  # pruebas
+python experimentos.py      # E1–E7, unos 30 s; o: python experimentos.py e3 e6
 ```
 
 La salida esperada de `demo.py` está en el README. Cómo leerla:
 
 - **(a)**: las opciones conservadas por ranura y el motivo de un descarte (precisión frente al corte y familias que rompe).
-- **(b)**: la precisión de la ganadora de cada algoritmo y las consultas que gastó. En Successive Halving, las nominales coinciden con la fórmula. La tabla del Alg. 4 compara qué tan buena es la ganadora de cada reparto con el mismo B.
+- **(b)**: la precisión de la ganadora de cada algoritmo y las consultas que gastó. En Successive Halving, las nominales coinciden con la fórmula. La tabla del Alg. 4 compara qué tan buena es la ganadora de cada reparto con el mismo B; la columna `ucb1` es la variante 2. Debajo van las variantes 1 y 3.
 - **(c)**: la mejor observada.
 - **(d)**: su validación, con las familias que más fallan.
 
@@ -126,6 +134,10 @@ print(r["config"], r["precision"])
 ```
 
 ### 4.2 Colab
+
+**Entrega final (`notebooks/variantes.ipynb`).** Corre sin intervención: elegir T4, **Ctrl+F9** (la celda 1 instala y reinicia sola), **Ctrl+F9** otra vez y aceptar el permiso de Drive. Tarda unas 2–2,5 h. Si Colab se desconecta, se repite desde el segundo Ctrl+F9: el caché del oráculo y el contador de la campaña (`MyDrive/oraculo_campana_final.json`) están en Drive, así que nada se genera ni se cobra dos veces. Al final descarga `entrega.json`, `registro_variantes.csv` y `campana_final.json`, y los deja también en `MyDrive/oraculo_final/`.
+
+**Primera entrega (`notebooks/busqueda.ipynb`):**
 
 1. Abrir `notebooks/busqueda.ipynb` desde el badge del README y elegir *Entorno de ejecución ▸ T4 GPU*.
 2. Correr la celda 1 (instalación) y luego *Entorno de ejecución ▸ Reiniciar sesión*, porque `transformers` queda a medias si no se reinicia. Después, con el cursor en la celda 2, *Entorno de ejecución ▸ Ejecutar celdas posteriores* (Ctrl+F10). Hay que aceptar el permiso de Google Drive, y desde ahí todo corre sin intervención.
@@ -145,7 +157,9 @@ Los índices van de 0 a 7 y la temperatura es uno de 0.0, 0.3 o 0.7. `busqueda.v
 
 ## 5. Validación y límites
 
-### 5.1 Pruebas disponibles (`tests/test_busqueda.py`)
+### 5.1 Pruebas disponibles
+
+`tests/test_busqueda.py` (primera entrega):
 
 | Prueba | Qué verifica |
 |---|---|
@@ -159,11 +173,31 @@ Los índices van de 0 a 7 y la temperatura es uno de 0.0, 0.3 o 0.7. `busqueda.v
 | `test_coordenadas_termina_dentro_de_max_iter` | El descenso por coordenadas respeta `max_iter`. |
 | `test_formato_de_entrega_es_valido` / `test_entrega_json_del_repo` | El formato de `ayudas.entrega` es válido. `entrega.json` del repo se valida si existe; si no, la prueba se omite. |
 
-Resultado actual: las 20 pruebas pasan, incluida la validación de `entrega.json`.
+`tests/test_variantes.py` (entrega final):
+
+| Prueba | Qué verifica |
+|---|---|
+| `test_contador_anidado_cobra_en_los_dos` | Una evaluación se cobra en el contador del algoritmo y en el global, y lo ya pagado no se cobra otra vez. |
+| `test_tope_global_corta_antes_de_generar` | Si el global se queda sin presupuesto, corta aunque el del algoritmo tenga saldo. |
+| `test_validar_se_cobra` | `validar` también cuenta en el presupuesto. |
+| `test_contador_persiste_en_disco` | Un contador nuevo con la misma `ruta` recupera lo pagado y el registro. |
+| `test_con_temperaturas_triplica_el_espacio` | 32 configs → 96. |
+| `test_halving_con_tope_acepta_96_configs` | Con `n_max`, Successive Halving corre 7 rondas sobre 96 configs sin pasarse de las instancias. |
+| `test_temperatura_sintetica_solo_empeora` | En el sintético la temperatura solo agrega fallos, y V1 elige 0.0. |
+| `test_ucb1_no_pasa_de_B` / `test_ucb1_reparte_exactamente_B` | UCB1 gasta exactamente B. |
+| `test_ucb1_encuentra_la_limpia` | Sin ruido, UCB1 recomienda la config limpia. |
+| `test_ucb1_pide_al_menos_una_tirada_por_brazo` | Si B < \|C\|·paso, UCB1 lanza `ValueError`. |
+| `test_recocido_respeta_su_cota_de_costo` | Consultas ≤ n·(1 + I). |
+| `test_recocido_es_reproducible_y_no_empeora_la_mejor` | Con la misma semilla da la misma trayectoria, y la mejor vista nunca baja. |
+| `test_recocido_no_pasa_de_B` | El recocido se detiene en B y devuelve la mejor vista. |
+| `test_fuerza_bruta_cuesta_C_por_n` | La fuerza bruta gasta exactamente \|C\|·n. |
+| `test_backtracking_igual_a_fuerza_bruta_con_k_ranuras` | Con k = 2, 3, 6 y 7 ranuras, el backtracking da el mismo óptimo que la fuerza bruta. |
+
+Resultado actual: las 39 pruebas pasan, incluida la validación de `entrega.json`.
 
 ### 5.2 Supuestos
 
-- La temperatura queda fija en 0.0, con decodificación greedy. Así cada consulta es determinista y el caché la reusa.
+- Fuera de la variante 1, la temperatura queda fija en 0.0, con decodificación greedy. Así cada consulta es determinista y el caché la reusa. En V1, con temperatura > 0, cada consulta usa una semilla fija: es reproducible, pero mide una sola muestra.
 - La cota del backtracking supone que agregar ranuras no mejora la precisión. Es exacto en el sintético y heurístico en el LLM.
 - El diagnóstico supone que el efecto aislado de una opción predice su efecto en combinación. No ve interacciones, y por eso se conservan k = 2 opciones por ranura y no 1.
 - Las particiones de búsqueda y validación tienen la misma distribución (`ayudas.dividir`).
@@ -177,14 +211,15 @@ Resultado actual: las 20 pruebas pasan, incluida la validación de `entrega.json
 - Si los datos privados traen familias de restricción que no están en IFEvalG, `Oraculo` lanza `KeyError` ("ningún registro conoce …"). Para esos casos el oráculo acepta registros extra (`registros=`), pero el notebook de evaluación no los carga porque no conoce esas familias.
 - En Colab, si la sesión no se reinicia después de instalar, `cargar_modelo` puede fallar con un error opaco. En `evaluacion.ipynb` la celda 1 reinicia sola matando el proceso; si una versión futura de Colab no reinicia así, hay que usar *Entorno de ejecución ▸ Reiniciar sesión* a mano.
 - Colab gratis corta las sesiones por inactividad y tiene un tope de horas y de cuota de GPU. El caché en Drive hace que reanudar no repita generaciones, pero no evita el corte. Si la VRAM se queda corta, el oráculo reintenta de a un prompt (más lento).
-- `OraculoContado` cuenta consultas por algoritmo. El costo real en la GPU es la unión, que es menor porque el caché es compartido.
+- Cada contador de algoritmo cuenta sus propias consultas. El costo real en la GPU es la unión, que es la que cuenta el contador global. Es menor que la suma porque el caché es compartido.
 
-### 5.4 Componentes aún no desarrollados
+### 5.4 Componentes no desarrollados
 
-- **Mediciones de tiempo contra T(n)** con al menos 5 tamaños de n (semanas 9–10). El oráculo sintético ya está listo para eso.
-- **Variantes del §4.5**: temperatura con 3 niveles, UCB1, recocido simulado o algoritmo genético.
-- **Búsqueda sobre la temperatura**: `espacio.TEMPERATURAS` y `validar_config` la admiten, pero los algoritmos la dejan fija en 0.0.
-- **Segunda pasada sobre opciones descartadas dentro del ruido**: repetir el diagnóstico con más instancias, o correr el descenso por coordenadas con las 8 opciones por ranura partiendo de la config entregada (5 · 7 · 100 = 3 500 consultas por iteración).
+Lo que la primera entrega dejó pendiente quedó hecho en la final: mediciones de costo y tiempo contra T(n) (§7.3), una variante del §4.5 por cada algoritmo heurístico (§7.2), búsqueda sobre la temperatura (V1) y segunda pasada sobre las opciones descartadas (V3). Queda fuera:
+
+- **Algoritmo genético**, la cuarta variante del §4.5. No se implementó porque ya hay una variante por algoritmo.
+- **Mediciones con el LLM para varios n.** Los experimentos de T(n) usan el oráculo sintético, porque con el LLM cada consulta cuesta ≈ 2 s de GPU. La corrida real sí reporta sus consultas por etapa (§8).
+- **Más semillas con el LLM.** Cada variante se corrió una vez. Con una semilla no se puede separar una diferencia de 1–3 puntos del ruido.
 
 ### 5.5 Diferencias entre documentos
 
@@ -215,3 +250,71 @@ Corrida de `notebooks/busqueda.ipynb` con `qwen17b` en T4 y los parámetros de l
 - **Reparto (Alg. 4).** Con B = 160, el reparto uniforme (5 instancias por config) empató todas las configs en 0 %. Con B = 480 sobreestimó a su ganadora (20 % en 15 instancias frente a 14 % en 100). El adaptativo obtuvo una ganadora igual o mejor (12–15 %) con 576 consultas como máximo.
 
 **Selección y validación.** La config entregada es `5, 6, 0, 6, 3` con temperatura 0.0. Tiene 17,0 % ± 3,8 en búsqueda y 20,7 % ± 4,3 con `oraculo.validar` sobre las 87 instancias de validación. La diferencia está dentro del error de muestreo, así que no hay señal de sobreajuste. Las familias que más fallan (`last_word:last_word_sent`, `punctuation:punctuation_dot`, las de copia literal) también fallan con la config vacía, y apuntan a límites del modelo de 1,7B más que a la configuración.
+
+## 7. Entrega final: variantes, presupuesto global y experimentos
+
+### 7.1 Presupuesto global persistente
+
+La retroalimentación de la primera entrega señaló que el diagnóstico y la validación quedaban fuera del conteo de consultas. En la entrega final, `OraculoContado` envuelve a cualquier objeto con `evaluar`, **incluido otro `OraculoContado`**:
+
+```python
+campana = OraculoContado(oraculo, 6000, "campaña", ruta=".../oraculo_campana_final.json")
+cont_v1 = OraculoContado(campana, 2500, "v1_halving_temperatura")
+```
+
+- `_cobrar` calcula los pares nuevos para cada nivel y lanza `PresupuestoAgotado` **antes** de consultar si cualquiera de los dos se pasa.
+- `evaluar(..., etapa=)` propaga la etiqueta hacia el global, así el registro de la campaña sabe qué etapa pagó cada consulta.
+- `validar` también se cobra (etapa `validacion`).
+- `resumen()` devuelve `{B, consultas, restantes, por_etapa}`.
+
+### 7.2 Variantes (§4.5)
+
+| Base | Variante | Función | Idea | T(n) en consultas | Garantía |
+|---|---|---|---|---|---|
+| Alg. 2 | V1 · temperatura como decisión | `successive_halving(..., n_max=)` sobre `con_temperaturas(C')` | El espacio pasa de 32 a 32 × 3 = 96 configs. R = ⌈log₂ 96⌉ = 7 rondas; como n0·2^R supera las 100 instancias, n_r = min(n0·2^r, n_max). | nominal n0·Σ_r ⌈\|C\|/2^r⌉·2^r con el tope; con caché, el prefijo ya pagado no se cobra (1 740 reales frente a 3 380 nominales en Colab) | ninguna sobre el óptimo: con el tope, las últimas rondas descartan sobre las mismas instancias |
+| Alg. 4 | V2 · bandidos UCB1 (Auer et al., 2002) | `ucb1`, `reparto_ucb1` | Cada config es un brazo. Primero una tirada por brazo; luego tira el de mayor p̂ + √(2 ln N / n_c). Una tirada = `paso` instancias nuevas del prefijo de esa config. Recomienda la más tirada. | exactamente B (requiere B ≥ \|C\|·paso) | pesar esperado O(Σ ln B / Δ_c), es decir O(√(\|C\|·B·ln B)) en el peor caso |
+| Alg. 3 | V3 · recocido simulado (Kirkpatrick et al., 1983) | `recocido_simulado` | Mismo vecindario que el descenso (cambiar una ranura), pero con un vecino al azar. Acepta Δ ≥ 0 siempre y Δ < 0 con probabilidad exp(Δ/T_t), con T_t = t0·α^t. Recorre las 8 opciones por ranura. Devuelve la mejor vista. | ≤ n·(1 + I) | convergencia al óptimo global solo con enfriamiento logarítmico y tiempo no acotado (Hajek, 1988); con α geométrico e I fijo es una heurística |
+
+### 7.3 Experimentos de T(n) (`experimentos.py`)
+
+Corren sobre el oráculo sintético (CPU, unos 30 s). Cada uno escribe `resultados/experimentos/eN_*.csv` y una gráfica `.png` con el costo medido como puntos y la fórmula teórica como curva gris.
+
+| | Barrido | Resultado |
+|---|---|---|
+| E1 | backtracking, k = 2..8 ranuras con m = 3 | Fuerza bruta = \|C\|·n exacto. Con un oráculo adversarial en el que las parciales dan 1.0 y las completas 0.5 (no se poda nada), el costo es exactamente n·Σ_{d=1..k} m^d (Ec. 6). |
+| E2 | backtracking, n = 50..3 200 con \|C\| = 32 | Lineal en n y bajo la cota 62·n. A veces cuesta más que la fuerza bruta (115 200 frente a 102 400 con n = 3 200), porque paga los nodos internos. |
+| E3 | Successive Halving, \|C\| = 2⁵..2¹², n0 = 2 | Nominal \|C\|·n0·log₂\|C\| (Ec. 7) y real con caché \|C\|·n0·(R+1)/2 (Ec. 8), los dos exactos. |
+| E4 | V1, \|C\| base 32..1 024, con y sin 3 temperaturas | Para \|C\| que no es potencia de 2, la fórmula exacta es n0·Σ⌈\|C\|/2^r⌉·2^r; la simple \|C\|·n0·log₂\|C\| se queda entre 6 y 10 % corta. |
+| E5 | descenso por coordenadas, m = 2..8 | Siempre bajo n0·(1 + I·k·(m−1)) (Ec. 9). |
+| E6 | uniforme, adaptativo y UCB1; B = 64..2 560; 30 mundos con 30 % de ruido | Pesar medio con B = 1 280: UCB1 2,0 puntos, uniforme 4,2, adaptativo 5,0. Con B = 2 560: 1,4, 2,4 y 5,0. |
+| E7 | V3: costo frente a I = 10..320; calidad con igual presupuesto frente al descenso con 8 opciones, 30 mundos | Costo ≤ n·(1 + I), y se aplana cuando el caché cubre los vecinos. Calidad media 80,7 % frente a 79,9 %: gana en 11 mundos, pierde en 12 y empata en 7. |
+
+El tiempo de pared crece igual que las consultas (R² ≥ 0,98 en los casos que siguen la fórmula), porque cada consulta al sintético cuesta lo mismo. Con el LLM, el tiempo es ≈ 2 s por consulta nueva.
+
+## 8. Resultados de la corrida final en Colab
+
+Corrida de `notebooks/variantes.ipynb` con `qwen17b` en T4 y semilla 1. La primera sesión se cortó a mitad de la variante 1. Se retomó con el mismo caché y el mismo contador en Drive: la segunda sesión arrancó con 3 050 consultas ya registradas y generó 1 507 nuevas. Las salidas completas están en el notebook. Los archivos están en `resultados/variantes/`: el registro de las 2 760 evaluaciones (`registro_variantes.csv`), el contador final (`campana_final.json`) y las gráficas de V2 y V3.
+
+| Etapa | Consultas |
+|---|---|
+| V1 · Successive Halving + temperatura | 1 740 |
+| V2 · uniforme / adaptativo / UCB1 / medición de referencia | 1 048 / 48 / 124 / 172 |
+| V3 · recocido simulado | 1 350 |
+| Selección | 50 |
+| Validación (elegida y entregada) | 174 |
+| **Total de la campaña** | **4 706 de B_TOTAL = 6 000** |
+
+El global solo cobra los pares nuevos. Por eso, dentro de V2, el adaptativo y UCB1 cuestan poco: corren después del uniforme con el mismo B y reusan casi todo lo que él ya pagó.
+
+| Candidata | Config (rol, estr., formato, estilo, cierre, temp.) | Búsqueda (100 inst) |
+|---|---|---|
+| Primera entrega | 5, 6, 0, 6, 3, 0.0 | 17 % |
+| V1 | 2, 6, 0, 6, 3, 0.7 | 17 % |
+| V2 (UCB1, B = 1 600) | 5, 6, 0, 6, 3, 0.0 | 17 % |
+| V3 | **1, 4, 0, 6, 3, 0.0** | **18 %** |
+
+- **V1.** Las tres temperaturas sobreviven parejas hasta la ronda de 96 instancias. Gana T = 0.7 empatada con la primera entrega. Con T > 0 cada medición trae el ruido del muestreo, y elegir el máximo entre candidatas ruidosas favorece a las de mayor varianza. No hay evidencia de que la temperatura ayude.
+- **V2.** Con B = 1 600, UCB1 elige la config de la primera entrega (17 %), y el uniforme y el adaptativo `2, 3, 0, 0, 3` (14 %). Con B chico los tres empatan. Coincide con E6.
+- **V3.** En 30 iteraciones acepta 8 vecinos, 3 de ellos peores (de 18 % baja a 8 %), y sube por otra ruta hasta `rol 1, estrategia 4`, con 20 % en 50 instancias. Esas dos opciones las había descartado el diagnóstico de la primera entrega. Costó 1 450 consultas propias, bajo la cota 50·31 = 1 550.
+
+**Selección y validación.** La regla fijada antes de correr elige V3 por una instancia (18 % contra 17 %). En validación, la elegida y la de la primera entrega dan **20,7 %** las dos (18 de 87). La config entregada cambia a `1, 4, 0, 6, 3` con temperatura 0.0, pero la diferencia con la anterior está dentro del error de muestreo (≈ ±4 puntos). No es una mejora demostrada. La prueba privada de la primera entrega dio 16,3 % frente a un máximo teórico de 20,1 %. Todo indica que, con este modelo de 1,7B y este catálogo, la precisión todo-o-nada tiene un techo cercano al 20 %, y que lo que limita son las familias que el modelo no cumple con ninguna configuración (`last_word`, `punctuation_dot`, copia literal).
