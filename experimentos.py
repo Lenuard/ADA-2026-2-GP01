@@ -436,7 +436,7 @@ def e6():
     a.legend(loc="upper right", fontsize=8)
     teorica(b, list(Bs), list(Bs), "B")
     b.set(xscale="log", yscale="log", xlabel="presupuesto B", ylabel="consultas usadas",
-          title="Consultas usadas (uniforme y UCB1 gastan B: se superponen)")
+          title="Consultas usadas (uniforme y UCB1 = B)")
     b.legend(loc="upper left", fontsize=8)
     cerrar(fig, "e6_repartos", "E6 · Variante 2: UCB1 frente al reparto uniforme y al adaptativo (|C| = 32)")
     return filas
