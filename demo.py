@@ -31,6 +31,14 @@ N0 = 3
 B = 3200
 
 
+def pct(r):
+    """Precisión con formato, o "agotado" si el presupuesto cortó antes de tener una."""
+    p = r["precision"]
+    if p is None or p < 0:
+        return "agotado"
+    return f"{p:6.1%}" + (" (agotado)" if r.get("agotado") else "")
+
+
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")  # consolas de Windows en cp1252
@@ -55,19 +63,19 @@ def main():
     print(f"(b) algoritmos sobre C' con {len(inst)} instancias, B={B} por algoritmo")
     cont = OraculoContado(oraculo, B, "backtracking")
     r = backtracking(cont, opciones, inst)
-    print(f"    Alg. 1 backtracking        {r['precision']:6.1%}  consultas {cont.consultas:5}  "
+    print(f"    Alg. 1 backtracking        {pct(r)}  consultas {cont.consultas:5}  "
           f"nodos {r['nodos']}, podas {r['podas']}")
     finales = [("backtracking", r["config"])]
 
     cont = OraculoContado(oraculo, B, "successive_halving")
     r = successive_halving(cont, C, inst, N0)
-    print(f"    Alg. 2 successive halving  {r['precision']:6.1%}  consultas {cont.consultas:5}  "
-          f"(precisión en {r['historia'][-1]['n']} inst) nominales {r['consultas_nominales']} = |C|·n0·log2|C| = {r['consultas_formula']:.0f}")
+    print(f"    Alg. 2 successive halving  {pct(r)}  consultas {cont.consultas:5}  "
+          f"(precisión en {r['historia'][-1]['n'] if r['historia'] else 0} inst) nominales {r['consultas_nominales']} = |C|·n0·log2|C| = {r['consultas_formula']:.0f}")
     finales.append(("successive_halving", r["config"]))
 
     cont = OraculoContado(oraculo, B, "coordenadas")
     r = descenso_coordenadas(cont, opciones, inst)
-    print(f"    Alg. 3 coordenadas         {r['precision']:6.1%}  consultas {cont.consultas:5}  "
+    print(f"    Alg. 3 coordenadas         {pct(r)}  consultas {cont.consultas:5}  "
           f"iteraciones {r['iteraciones']}, convergió {r['convergio']}")
     finales.append(("coordenadas", r["config"]))
 
@@ -84,17 +92,18 @@ def main():
     Ct = con_temperaturas(C)
     cont = OraculoContado(oraculo, B, "v1")
     r = successive_halving(cont, Ct, inst, 6, n_max=len(inst))
-    print(f"    V1 SH + temperatura ({len(Ct)} configs)  {r['precision']:6.1%}  consultas {cont.consultas:5}  "
-          f"temperatura ganadora {r['config']['temperatura']}")
+    print(f"    V1 SH + temperatura ({len(Ct)} configs)  {pct(r)}  consultas {cont.consultas:5}  "
+          f"temperatura ganadora {(r['config'] or {}).get('temperatura', '—')}")
     finales.append(("v1_halving_temperatura", r["config"]))
     cont = OraculoContado(oraculo, B, "v3")
-    r = recocido_simulado(cont, inst[:50], finales[0][1], max_iter=30)
-    print(f"    V3 recocido (8 opciones/ranura)  {r['precision']:6.1%}  consultas {cont.consultas:5}  "
+    inicio = next((c for _, c in finales if c), C[0])  # la del backtracking, si llegó a una
+    r = recocido_simulado(cont, inst[:50], inicio, max_iter=30)
+    print(f"    V3 recocido (8 opciones/ranura)  {pct(r)}  consultas {cont.consultas:5}  "
           f"(en 50 inst) aceptados {r['aceptados']}/{r['iteraciones']}")
     finales.append(("v3_recocido", r["config"]))
 
     # (c) mejor observada y (d) validación
-    medidas = [(n, c, oraculo.evaluar(c, inst).precision) for n, c in finales]
+    medidas = [(n, c, oraculo.evaluar(c, inst).precision) for n, c in finales if c]
     nombre, mejor, p = max(medidas, key=lambda m: m[2])
     print(f"\n(c) mejor observada ({nombre}): {mejor}  búsqueda {p:.1%}")
     print("(d) ", end="")

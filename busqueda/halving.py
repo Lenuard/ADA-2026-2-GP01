@@ -1,10 +1,15 @@
 """
 halving.py — Algoritmo 2: Successive Halving.
 
-Ronda r = 0, 1, …, R−1 con R = ⌈log₂|C|⌉: cada sobreviviente se mide con
-n_r = n0·2^r instancias, y pasa la mejor mitad (redondeando hacia arriba). Las
+Ronda r = 0, 1, …, R−1 con R = ⌊log₂|C|⌋: cada sobreviviente se mide con
+n_r = n0·2^r instancias, y pasa la mejor mitad, ⌊|S_r|/2⌋ (al menos una). En la
+ronda r quedan entonces ⌊|C|/2^r⌋ configs, y la última ronda deja una sola. Las
 configs malas se descartan con pocas instancias y el presupuesto se gasta en
 distinguir a las buenas, que es donde el todo-o-nada necesita muestra.
+
+Con |C| potencia de 2 la mitad es exacta y no importa cómo se redondee. Con
+|C| = 98 304 (variante 1 sobre el catálogo completo) el piso es el que da las
+841 428 consultas de la guía; con techo serían 17 rondas y 841 628.
 
 Las instancias de cada ronda son un **prefijo** de las de la siguiente: los
 sobrevivientes se comparan siempre sobre el mismo lote. Por eso hay dos cuentas:
@@ -26,8 +31,8 @@ from .presupuesto import PresupuestoAgotado
 
 
 def rondas(n_configs):
-    """R = ⌈log₂|C|⌉; 0 si hay una sola config."""
-    return math.ceil(math.log2(n_configs)) if n_configs > 1 else 0
+    """R = ⌊log₂|C|⌋: veces que se puede quedar con la mitad hasta dejar una."""
+    return n_configs.bit_length() - 1 if n_configs > 1 else 0
 
 
 def successive_halving(oraculo, configs, instancias, n0, semilla=1, n_max=None):
@@ -40,8 +45,9 @@ def successive_halving(oraculo, configs, instancias, n0, semilla=1, n_max=None):
     -------
     dict
         config, precision (de la ganadora en su última ronda), rondas,
-        consultas_nominales, consultas_formula (|C|·n0·log₂|C|), historia
-        (sobrevivientes y n por ronda) y agotado.
+        consultas_nominales, consultas_formula (|C|·n0·log₂|C|, Ec. 7),
+        consultas_formula_tope (Σ ⌊|C|/2^r⌋·n_r, Ec. 10), historia
+        (evaluadas, n, mejor precisión y nominales acumuladas por ronda) y agotado.
     """
     vivos = [dict(c) for c in configs]
     R = rondas(len(vivos))
@@ -61,6 +67,8 @@ def successive_halving(oraculo, configs, instancias, n0, semilla=1, n_max=None):
         "rondas": R,
         "consultas_nominales": 0,
         "consultas_formula": len(configs) * n0 * math.log2(len(configs)) if configs else 0,
+        "consultas_formula_tope": sum((len(configs) >> r) * min(n0 * 2 ** r, tope)
+                                      for r in range(R)),
         "historia": [],
         "agotado": False,
     }
@@ -74,8 +82,10 @@ def successive_halving(oraculo, configs, instancias, n0, semilla=1, n_max=None):
             salida["consultas_nominales"] += len(vivos) * n_r
             # sort estable: a igual precisión pasa la que venía antes.
             puntajes.sort(key=lambda par: -par[0])
-            vivos = [c for _, c in puntajes[: math.ceil(len(vivos) / 2)]]
-            salida["historia"].append({"ronda": r, "n": n_r, "evaluadas": len(puntajes)})
+            vivos = [c for _, c in puntajes[: max(1, len(vivos) // 2)]]
+            salida["historia"].append({"ronda": r, "n": n_r, "evaluadas": len(puntajes),
+                                       "mejor": puntajes[0][0],
+                                       "nominales": salida["consultas_nominales"]})
             salida["config"], salida["precision"] = puntajes[0][1], puntajes[0][0]
     except PresupuestoAgotado:
         salida["agotado"] = True

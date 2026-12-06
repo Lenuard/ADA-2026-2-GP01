@@ -17,9 +17,12 @@ sys.path.insert(0, str(RAIZ))
 from busqueda import (  # noqa: E402
     RANURAS,
     OraculoContado,
+    OraculoReglas,
     PresupuestoAgotado,
     backtracking,
     con_temperaturas,
+    contraejemplo_coordenadas,
+    descenso_coordenadas,
     espacio_reducido,
     fuerza_bruta,
     recocido_simulado,
@@ -28,7 +31,7 @@ from busqueda import (  # noqa: E402
     ucb1,
     validar_config,
 )
-from busqueda.sintetico import OraculoSintetico, generar_instancias  # noqa: E402
+from busqueda.sintetico import OraculoSintetico, Resultado, generar_instancias  # noqa: E402
 
 
 @pytest.fixture
@@ -102,7 +105,8 @@ def test_halving_con_tope_acepta_96_configs(oraculo, sin_limpia):
         successive_halving(oraculo, Ct, oraculo.datos, n0=4)
     contado = OraculoContado(oraculo, 10**6)
     r = successive_halving(contado, Ct, oraculo.datos, n0=4, n_max=100)
-    assert r["rondas"] == 7
+    assert r["rondas"] == 6                      # ⌊log₂ 96⌋
+    assert [h["evaluadas"] for h in r["historia"]] == [96, 48, 24, 12, 6, 3]
     assert max(h["n"] for h in r["historia"]) == 100
     assert contado.consultas <= r["consultas_nominales"]
     validar_config(r["config"])
@@ -197,3 +201,55 @@ def test_backtracking_igual_a_fuerza_bruta_con_k_ranuras(k):
     assert r["precision"] == pytest.approx(exacto)
     assert r["nodos"] <= sum(3 ** d for d in range(1, k + 1))
     assert math.isclose(o.evaluar(r["config"]).precision, exacto)
+
+
+# ---- casos de control de la guía de la segunda entrega --------------------
+
+class _Plano:
+    """Oráculo que empata a todas: solo cuenta, para medir consultas sin costo."""
+
+    def evaluar(self, config, instancias, semilla=1):
+        return Resultado(0.5, [], len(instancias))
+
+
+def _catalogo():
+    return espacio_reducido({r: list(range(8)) for r in RANURAS})
+
+
+def test_control_eliminacion_sucesiva_32768():
+    C = _catalogo()
+    r = successive_halving(_Plano(), C, generar_instancias(100), n0=1, n_max=100)
+    assert len(C) == 32_768 and r["rondas"] == 15
+    assert r["consultas_nominales"] == r["consultas_formula_tope"] == 280_376
+
+
+def test_control_eliminacion_con_temperatura_98304():
+    Ct = con_temperaturas(_catalogo())
+    r = successive_halving(_Plano(), Ct, generar_instancias(100), n0=1, n_max=100)
+    assert len(Ct) == 98_304 and r["rondas"] == 16
+    assert r["consultas_nominales"] == r["consultas_formula_tope"] == 841_428
+
+
+def test_contraejemplo_coordenadas_se_queda_en_1():
+    o, opciones, inicio = contraejemplo_coordenadas(t=3)
+    valores = {o.nombre({"A": a, "B": b}): o.aciertos({"A": a, "B": b})
+               for a in (0, 1) for b in (0, 1)}
+    assert valores == {"(A1, B1)": 1, "(A1, B2)": 0, "(A2, B1)": 0, "(A2, B2)": 3}
+    r = descenso_coordenadas(o, opciones, o.datos, inicio=inicio, ranuras=["A", "B"])
+    assert r["convergio"] and r["config"] == inicio and o.aciertos(r["config"]) == 1
+
+
+def test_recocido_cruza_el_valle_del_contraejemplo():
+    o, opciones, inicio = contraejemplo_coordenadas(t=3)
+    r = recocido_simulado(o, o.datos, inicio, opciones=opciones, t0=0.25, max_iter=30,
+                          semilla_busqueda=1, ranuras=["A", "B"])
+    assert o.aciertos(r["config"]) == 3
+    assert any(not f["aceptado"] or f["p_vecino"] < f["p_mejor"] for f in r["trayectoria"])
+
+
+def test_modelo_de_reglas_ecuacion_2():
+    o = OraculoReglas(["A"], {"A": [{"x"}, set()]}, {"A": [set(), {"y"}]},
+                      [{"id": 0, "ids": ["x"]}, {"id": 1, "ids": ["y"]}], base={"y"})
+    assert o.aciertos({"A": 0}) == 2      # cumple x; y viene de la base
+    assert o.aciertos({"A": 1}) == 0      # no cumple x y rompe y
+    assert o.aciertos({}) == 1            # config vacía: solo la base

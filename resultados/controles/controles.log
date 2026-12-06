@@ -1,0 +1,128 @@
+17:05:28  Casos de control · G1 Oráculo · semilla 1 · datos: generadas (12 familias)
+17:05:28  
+17:05:28  c1 · eliminación sucesiva sobre las 32 768 configs (temperatura 0.0)
+17:05:28    |C| = 32768 configs, n0 = 1, n = 100 instancias de búsqueda, oráculo sintético semilla 1, ruido 10 %
+17:05:29    ronda  configs      n   mejor p̂   consultas acumuladas
+17:05:29        0    32768      1    100.0 %          32768
+17:05:29        1    16384      2    100.0 %          65536
+17:05:29        2     8192      4    100.0 %          98304
+17:05:29        3     4096      8    100.0 %         131072
+17:05:29        4     2048     16    100.0 %         163840
+17:05:29        5     1024     32     90.6 %         196608
+17:05:29        6      512     64     89.1 %         229376
+17:05:29        7      256    100     90.0 %         254976
+17:05:29        8      128    100     90.0 %         267776
+17:05:29        9       64    100     90.0 %         274176
+17:05:29       10       32    100     90.0 %         277376
+17:05:29       11       16    100     90.0 %         278976
+17:05:29       12        8    100     90.0 %         279776
+17:05:29       13        4    100     90.0 %         280176
+17:05:29       14        2    100     90.0 %         280376
+17:05:29    consultas (cada ronda paga sus n_r instancias): 280376
+17:05:29    fórmula Σ ⌊|C|/2^r⌋·mín(2^r, n):                 280376
+17:05:29    total de la guía:                                280376
+17:05:29    generaciones nuevas con caché (prefijos ya pagados): 140288
+17:05:29    ganadora: {'rol': 2, 'estrategia': 4, 'formato': 0, 'estilo': 7, 'cierre': 5, 'temperatura': 0.0}  p̂ = 90.0 % en 100 inst · 1.42 s
+17:05:29  
+17:05:29  c2 · variante 1: eliminación sucesiva con la temperatura (0.0, 0.3, 0.7)
+17:05:29    |C| = 98304 configs, n0 = 1, n = 100 instancias de búsqueda, oráculo sintético semilla 1, ruido 10 %
+17:05:35    ronda  configs      n   mejor p̂   consultas acumuladas
+17:05:35        0    98304      1    100.0 %          98304
+17:05:35        1    49152      2    100.0 %         196608
+17:05:35        2    24576      4    100.0 %         294912
+17:05:35        3    12288      8    100.0 %         393216
+17:05:35        4     6144     16    100.0 %         491520
+17:05:35        5     3072     32     90.6 %         589824
+17:05:35        6     1536     64     89.1 %         688128
+17:05:35        7      768    100     90.0 %         764928
+17:05:35        8      384    100     90.0 %         803328
+17:05:35        9      192    100     90.0 %         822528
+17:05:35       10       96    100     90.0 %         832128
+17:05:35       11       48    100     90.0 %         836928
+17:05:35       12       24    100     90.0 %         839328
+17:05:35       13       12    100     90.0 %         840528
+17:05:35       14        6    100     90.0 %         841128
+17:05:35       15        3    100     90.0 %         841428
+17:05:35    consultas (cada ronda paga sus n_r instancias): 841428
+17:05:35    fórmula Σ ⌊|C|/2^r⌋·mín(2^r, n):                 841428
+17:05:35    total de la guía:                                841428
+17:05:35    generaciones nuevas con caché (prefijos ya pagados): 420864
+17:05:35    ganadora: {'rol': 2, 'estrategia': 4, 'formato': 0, 'estilo': 7, 'cierre': 5, 'temperatura': 0.0}  p̂ = 90.0 % en 100 inst · 5.54 s
+17:05:35  
+17:05:35  c3 · contraejemplo de la búsqueda local (modelo de reglas, Ec. 2)
+17:05:35    ranuras A y B, opciones A1, A2, B1, B2; familias w, u1, u2
+17:05:35    S(A1) = S(B1) = {w};  S(A2) = {u1}, D(A2) = {w};  S(B2) = {u2}, D(B2) = {w}
+17:05:35    instancias: x° exige {w}; 3 copias de x* exigen {u1, u2}  (n = 4)
+17:05:35      (A1, B1)  aciertos 1
+17:05:35      (A1, B2)  aciertos 0
+17:05:35      (A2, B1)  aciertos 0
+17:05:35      (A2, B2)  aciertos 3
+17:05:35    descenso por coordenadas desde (A1, B1):
+17:05:35      evalúa (A1, B1) → 1 aciertos
+17:05:35      evalúa (A2, B1) → 0 aciertos
+17:05:35      evalúa (A1, B2) → 0 aciertos
+17:05:35      termina en (A1, B1) con 1 acierto(s); convergió = True tras 1 iteración(es) · 0.0001 s
+17:05:35    recocido simulado desde (A1, B1): t0 = 1/n = 0.25, α = 0.9, I = 30
+17:05:35      traza con semilla_busqueda = 1:
+17:05:35      it     T    vecino    aciertos  ¿acepta?  actual  mejor
+17:05:35       1  0.250  (A2, B1)     0       sí        0      1
+17:05:35       2  0.225  (A2, B2)     3       sí        3      3
+17:05:35       3  0.203  (A2, B1)     0       no        3      3
+17:05:35       4  0.182  (A1, B2)     0       no        3      3
+17:05:35       5  0.164  (A1, B2)     0       no        3      3
+17:05:35       6  0.148  (A1, B2)     0       no        3      3
+17:05:35       7  0.133  (A1, B2)     0       no        3      3
+17:05:35       8  0.120  (A1, B2)     0       no        3      3
+17:05:35       9  0.108  (A2, B1)     0       no        3      3
+17:05:35      10  0.097  (A2, B1)     0       no        3      3
+17:05:35      11  0.087  (A2, B1)     0       no        3      3
+17:05:35      12  0.078  (A2, B1)     0       no        3      3
+17:05:35      13  0.071  (A2, B1)     0       no        3      3
+17:05:35      14  0.064  (A2, B1)     0       no        3      3
+17:05:35      15  0.057  (A2, B1)     0       no        3      3
+17:05:35      16  0.051  (A2, B1)     0       no        3      3
+17:05:35      17  0.046  (A1, B2)     0       no        3      3
+17:05:35      18  0.042  (A2, B1)     0       no        3      3
+17:05:35      19  0.038  (A2, B1)     0       no        3      3
+17:05:35      20  0.034  (A1, B2)     0       no        3      3
+17:05:35      21  0.030  (A2, B1)     0       no        3      3
+17:05:35      22  0.027  (A1, B2)     0       no        3      3
+17:05:35      23  0.025  (A2, B1)     0       no        3      3
+17:05:35      24  0.022  (A1, B2)     0       no        3      3
+17:05:35      25  0.020  (A1, B2)     0       no        3      3
+17:05:35      26  0.018  (A2, B1)     0       no        3      3
+17:05:35      27  0.016  (A1, B2)     0       no        3      3
+17:05:35      28  0.015  (A1, B2)     0       no        3      3
+17:05:35      29  0.013  (A1, B2)     0       no        3      3
+17:05:35      30  0.012  (A1, B2)     0       no        3      3
+17:05:35      mejor vista: (A2, B2) con 3 aciertos · 16 consultas · 0.0003 s
+17:05:35    tasa de éxito en 100 semillas de búsqueda (llega al óptimo 3):
+17:05:35      t0 = 0.05:   1 / 100
+17:05:35      t0 = 0.10:  13 / 100
+17:05:35      t0 = 0.25:  67 / 100
+17:05:35    coordenadas: 0 / 100 (es determinista y siempre se queda en 1)
+17:05:35  
+17:05:35  c4 · variante 2: UCB1 frente al reparto uniforme, 100 repeticiones
+17:05:35    cada repetición es un mundo sintético distinto (ruido 30 %), |C| = 32 tras el diagnóstico con 20 instancias; la verdad se mide en 3 000 instancias aparte
+17:06:24        B   arrep. uniforme   arrep. UCB1   acierta la mejor (unif. / UCB1)   UCB1 gana / empata / pierde
+17:06:24      160      11.95 pts        10.75 pts         22 /  29                     22 /  61 /  17
+17:06:24      320       8.81 pts         8.14 pts         32 /  33                     24 /  58 /  18
+17:06:24      640       6.89 pts         4.09 pts         42 /  52                     30 /  62 /   8
+17:06:24     1280       3.42 pts         2.73 pts         55 /  62                     14 /  78 /   8
+17:06:24     2560       2.49 pts         1.82 pts         61 /  70                     12 /  84 /   4
+17:06:24    arrepentimiento = puntos de precisión verdadera perdidos frente a la mejor de C
+17:06:24    49.18 s
+17:06:24    UCB1 pierde menos que el uniforme en 5 de 5 presupuestos
+17:06:24  
+17:06:24  c5 · backtracking como referencia exacta (oráculo sintético sin ruido)
+17:06:24    |C| = 32, n = 100
+17:06:24    fuerza bruta:  100.0 %  32 nodos  3200 consultas
+17:06:24    backtracking:  100.0 %  10 nodos (de 62 posibles)  5 podas  1000 consultas
+17:06:24    config del backtracking: {'rol': 2, 'estrategia': 4, 'formato': 0, 'estilo': 7, 'cierre': 5, 'temperatura': 0.0} · 0.004 s
+17:06:24  
+17:06:24  caso  esperado      obtenido      ok   segundos
+17:06:24  c1    280 376       280 376       sí      1.42
+17:06:24  c2    841 428       841 428       sí      5.54
+17:06:24  c3    1             1             sí      0.00
+17:06:24  c4    comparar      UCB1 5/5 B    sí     49.18
+17:06:24  c5    100.0 %       100.0 %       sí      0.00

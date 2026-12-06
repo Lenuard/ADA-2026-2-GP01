@@ -21,11 +21,14 @@ from .espacio import RANURAS, TEMPERATURA, vecinos
 from .presupuesto import PresupuestoAgotado
 
 
-def descenso_coordenadas(oraculo, opciones, instancias, inicio=None, max_iter=10, semilla=1):
+def descenso_coordenadas(oraculo, opciones, instancias, inicio=None, max_iter=10, semilla=1,
+                         ranuras=RANURAS):
     """Mejora una ranura a la vez hasta converger o agotar `max_iter`.
 
     `inicio` por defecto es la primera opción conservada de cada ranura (la
-    mejor del diagnóstico).
+    mejor del diagnóstico). `ranuras` fija las coordenadas y su orden; por
+    defecto, las cinco del oráculo. Otro valor sirve para espacios de prueba,
+    como el contraejemplo de `reglas.py`.
 
     Returns
     -------
@@ -34,8 +37,9 @@ def descenso_coordenadas(oraculo, opciones, instancias, inicio=None, max_iter=10
         cambios) y agotado.
     """
     if inicio is None:
-        inicio = {r: int(opciones[r][0]) for r in RANURAS}
-        inicio["temperatura"] = TEMPERATURA
+        inicio = {r: int(opciones[r][0]) for r in ranuras}
+        if ranuras == RANURAS:
+            inicio["temperatura"] = TEMPERATURA
     actual = dict(inicio)
     salida = {"config": actual, "precision": None, "iteraciones": 0,
               "convergio": False, "agotado": False}
@@ -45,7 +49,7 @@ def descenso_coordenadas(oraculo, opciones, instancias, inicio=None, max_iter=10
         for it in range(1, max_iter + 1):
             salida["iteraciones"] = it
             cambio = False
-            for ranura in RANURAS:
+            for ranura in ranuras:
                 for cand in vecinos(actual, ranura, opciones):
                     if cand[ranura] == actual[ranura]:
                         continue

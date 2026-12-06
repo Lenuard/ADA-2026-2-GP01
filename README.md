@@ -9,7 +9,7 @@
 | Código | https://github.com/Lenuard/ADA-2026-2-GP01 |
 | Python | 3.12 en Colab (notebooks), ≥ 3.10 en local (demo, pruebas y experimentos) |
 
-Tiene cuatro algoritmos de búsqueda sobre el oráculo y, para la entrega final, una variante del §4.5 sobre cada uno de los tres heurísticos. Toda la búsqueda corre bajo un **presupuesto global persistente** de consultas. También incluye experimentos que comparan el costo medido con el T(n) de cada algoritmo, un oráculo sintético para correr todo en CPU y 39 pruebas. El detalle técnico está en [docs/manual_tecnico.md](docs/manual_tecnico.md).
+Tiene cuatro algoritmos de búsqueda sobre el oráculo y, para la entrega final, una variante del §4.5 sobre cada uno de los tres heurísticos. Toda la búsqueda corre bajo un **presupuesto global persistente** de consultas. También incluye experimentos que comparan el costo medido con el T(n) de cada algoritmo, un oráculo sintético para correr todo en CPU, los **casos de control** de la guía de la segunda entrega (`controles.py`) y 44 pruebas. El detalle técnico está en [docs/manual_tecnico.md](docs/manual_tecnico.md).
 
 | Notebook | Para qué | Colab |
 |---|---|---|
@@ -17,6 +17,44 @@ Tiene cuatro algoritmos de búsqueda sobre el oráculo y, para la entrega final,
 | `notebooks/busqueda.ipynb` | Primera entrega: diagnóstico por trazas, los 4 algoritmos y la validación | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Lenuard/ADA-2026-2-GP01/blob/main/notebooks/busqueda.ipynb) |
 | `notebooks/evaluacion.ipynb` | Carga `entrega.json` y la evalúa sobre los datos de prueba, sin editar nada | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Lenuard/ADA-2026-2-GP01/blob/main/notebooks/evaluacion.ipynb) |
 | `proyecto_oraculo.ipynb` | Notebook original del curso, sin cambios, como referencia | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Lenuard/ADA-2026-2-GP01/blob/main/proyecto_oraculo.ipynb) |
+
+## Casos de control (guía de la segunda entrega)
+
+Emparejamiento declarado: cada algoritmo heurístico recibe exactamente una variante.
+
+| Algoritmo | Variante |
+|---|---|
+| Eliminación sucesiva (Successive Halving, Alg. 2) | temperatura (V1) |
+| Búsqueda local por coordenadas (Alg. 3) | metaheurística: recocido simulado (V3) |
+| Reparto uniforme del presupuesto (Alg. 4) | UCB1 (V2) |
+| Backtracking (Alg. 1) | ninguna: referencia exacta |
+
+Un solo comando corre los cinco casos en CPU (≈ 1 min), con semilla fija:
+
+```
+python controles.py              # todos
+python controles.py c1           # uno solo: c1, c2, c3, c4 o c5
+```
+
+| Caso | Comando | Qué comprueba | Esperado | Obtenido |
+|---|---|---|---|---|
+| c1 | `python controles.py c1` | eliminación sucesiva sobre las 32 768 configs, n0 = 1, n = 100 | 280 376 consultas | **280 376** (15 rondas, 1,5 s) |
+| c2 | `python controles.py c2` | la misma con temperatura 0.0, 0.3 y 0.7: 98 304 configs | 841 428 consultas | **841 428** (16 rondas, 5 s) |
+| c3 | `python controles.py c3` | búsqueda local desde (A1, B1) en el contraejemplo del modelo de reglas | se queda en 1 | coordenadas **1**; óptimo (A2, B2) = 3; recocido llega a 3 en 67 de 100 semillas |
+| c4 | `python controles.py c4` | UCB1 frente al reparto uniforme, B = 160 … 2 560, 100 repeticiones | comparación | UCB1 pierde menos en los 5 presupuestos (B = 1 280: 2,7 frente a 3,4 puntos) |
+| c5 | `python controles.py c5` | backtracking frente a fuerza bruta | misma precisión | igual, con 10 de 62 nodos |
+
+- **Consultas.** En c1 y c2 son las que paga cada ronda, Σ ⌊|C|/2ʳ⌋·mín(2ʳ, 100). El log muestra además las generaciones nuevas con caché (140 288 y 420 864), porque los prefijos de una ronda ya están pagados.
+- **La mitad se redondea hacia abajo.** La eliminación sucesiva se queda con ⌊|S|/2⌋ y hace ⌊log₂|C|⌋ rondas. Con techo, 98 304 configs darían 17 rondas y 841 628 consultas.
+- **Evidencia.** Cada corrida deja la traza completa en `resultados/controles/controles.log` (rondas, iteraciones, tablas, tiempos) y un resumen por caso en `resultados/controles/resumen.json` (resultado, esperado, ok, segundos, semilla). Los del repo son los de `python controles.py` con semilla 1.
+
+**Con otros datos.** `--datos` recibe un JSON con el formato de `datos_visibles.json`: una lista de instancias con `id` e `ids`, y opcionalmente `split`. Si trae `split`, se busca con las de `busqueda` y se valida con las de `validacion`. Las familias del oráculo sintético salen de los `ids`.
+
+```
+python controles.py --datos otros.json --semilla 7 --salida resultados/controles_otros
+```
+
+El contraejemplo de c3 no depende de los datos: sus cuatro configs y sus aciertos están fijos en `busqueda/reglas.py`.
 
 ## Resultado de la entrega final
 
@@ -54,7 +92,7 @@ El registro de las 2 760 evaluaciones de la campaña está en [resultados/varian
 
 | Algoritmo base | Variante | Módulo | T(n) en consultas | Garantía |
 |---|---|---|---|---|
-| Alg. 2 · Successive Halving | V1 · la temperatura como decisión (3 niveles): 32 → 96 configs, muestra topada en `n_max` | `halving.py`, `espacio.con_temperaturas` | nominal \|C\|·n0·log₂\|C\|; con caché \|C\|·n0·(R+1)/2 | ninguna sobre el óptimo; R = ⌈log₂\|C\|⌉ rondas |
+| Alg. 2 · Successive Halving | V1 · la temperatura como decisión (3 niveles): 32 → 96 configs, muestra topada en `n_max` | `halving.py`, `espacio.con_temperaturas` | Σ ⌊\|C\|/2ʳ⌋·mín(n0·2ʳ, n_max) (Ec. 10); \|C\|·n0·log₂\|C\| si \|C\| es potencia de 2 | ninguna sobre el óptimo; R = ⌊log₂\|C\|⌋ rondas |
 | Alg. 4 · reparto del presupuesto | V2 · bandidos con UCB1 (Auer et al., 2002) | `ucb.py` | exactamente B | pesar esperado O(√(\|C\|·B·ln B)) |
 | Alg. 3 · descenso por coordenadas | V3 · recocido simulado (Kirkpatrick et al., 1983) | `recocido.py` | ≤ n·(1 + I) | convergencia solo asintótica (Hajek, 1988) |
 
@@ -71,9 +109,9 @@ El backtracking (Alg. 1) queda como algoritmo exacto de referencia.
 | E1 | backtracking con k = 2..8 ranuras, m = 3 | fuerza bruta = \|C\|·n exacto; peor caso adversarial = n·Σ mᵈ (Ec. 6) exacto |
 | E2 | backtracking con n = 50..3 200 instancias | lineal en n, siempre bajo la cota del peor caso |
 | E3 | Successive Halving con \|C\| = 2⁵..2¹² | nominal \|C\|·n0·log₂\|C\| (Ec. 7) y real \|C\|·n0·(R+1)/2 (Ec. 8) exactos |
-| E4 | V1, Successive Halving con temperatura | fórmula exacta para \|C\| que no es potencia de 2: n0·Σ⌈\|C\|/2ʳ⌉·2ʳ |
+| E4 | V1, Successive Halving con temperatura | fórmula exacta para \|C\| que no es potencia de 2: n0·Σ⌊\|C\|/2ʳ⌋·2ʳ; la simple \|C\|·n0·log₂\|C\| sobreestima entre 5 y 10 % |
 | E5 | descenso por coordenadas con m = 2..8 | siempre bajo n0·(1 + I·k·(m−1)) (Ec. 9) |
-| E6 | pesar de los tres repartos, 30 mundos | con B = 1 280: UCB1 2,0 puntos, uniforme 4,2, adaptativo 5,0 |
+| E6 | pesar de los tres repartos, 100 mundos | UCB1 pierde menos que el uniforme en los 6 presupuestos; con B = 1 280: UCB1 2,1 puntos, uniforme 3,6, adaptativo 3,8; tiempo lineal en B (R² 1,000) |
 | E7 | V3: costo frente a I, y calidad con igual presupuesto | costo ≤ n·(1 + I); recocido 80,7 % frente a coordenadas 79,9 % (gana en 11 mundos, pierde en 12) |
 
 ## Estructura
@@ -90,14 +128,16 @@ busqueda/        paquete de búsqueda, Python puro (sin torch)
   reparto.py       Alg. 4 · reparto uniforme, adaptativo y UCB1
   ucb.py           V2 · UCB1
   recocido.py      V3 · recocido simulado
+  reglas.py        modelo de reglas (Ec. 2) y el contraejemplo (A1, B1) de la búsqueda local
   sintetico.py     oráculo sintético con la misma interfaz (CPU)
 notebooks/       variantes.ipynb, busqueda.ipynb y evaluacion.ipynb (Colab, T4)
-tests/           39 pruebas con pytest sobre el oráculo sintético
+tests/           44 pruebas con pytest sobre el oráculo sintético
 docs/            manual técnico
-resultados/      corridas en Colab (registro_busqueda.csv, variantes/) y experimentos/
+resultados/      corridas en Colab (registro_busqueda.csv, variantes/), experimentos/ y controles/
 entrega.json     config entregada
 demo.py          los 4 algoritmos y las variantes en CPU
 experimentos.py  E1–E7: costo medido frente a T(n)
+controles.py     casos de control de la guía (c1–c5), con logs
 ```
 
 ## Ejemplo pequeño en local
@@ -109,6 +149,7 @@ python -m pip install -r requirements.txt
 python demo.py
 python -m pytest tests/ -v
 python experimentos.py
+python controles.py
 ```
 
 Salida esperada de `python demo.py` (es determinista: semilla 3, 10 % de ruido):
@@ -151,7 +192,8 @@ En este mundo sintético la config limpia vale 90 %. Con ruido, el diagnóstico 
 - las configs de salida respetan la interfaz;
 - ningún algoritmo pasa de B, ni el suyo ni el global;
 - el backtracking da el mismo óptimo que la fuerza bruta;
-- Successive Halving gasta exactamente |C|·n0·log₂|C| consultas nominales;
+- Successive Halving gasta exactamente |C|·n0·log₂|C| consultas nominales, y 280 376 y 841 428 en los casos de control;
+- el descenso por coordenadas se queda en 1 en el contraejemplo (A1, B1) y el recocido lo cruza;
 - UCB1 gasta exactamente B;
 - el recocido respeta n·(1 + I).
 

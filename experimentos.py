@@ -47,6 +47,7 @@ from busqueda import (  # noqa: E402
     reparto_ucb1,
     reparto_uniforme,
     recocido_simulado,
+    rondas,
     successive_halving,
 )
 from busqueda.sintetico import OraculoSintetico, Resultado, generar_instancias  # noqa: E402
@@ -318,14 +319,14 @@ def e4():
     for e in range(5, 11):
         base = muestrear_configs(2 ** e, semilla=e)
         for nombre, C in (("fija", base), ("tres", con_temperaturas(base))):
-            R = math.ceil(math.log2(len(C)))
+            R = rondas(len(C))  # ⌊log2|C|⌋
             inst = generar_instancias(n0 * 2 ** (R - 1), semilla=e)
             o = OraculoSintetico(semilla=e, ruido=0.1, datos=inst)
             t, (cont, r) = cronometrar(
                 lambda: (lambda c: (c, successive_halving(c, C, inst, n0)))(OraculoContado(o, 10**9)))
             filas.append({"C_base": len(base), "temperaturas": nombre, "C": len(C), "R": R,
                           "consultas_nominales": r["consultas_nominales"],
-                          "formula": n0 * sum(math.ceil(len(C) / 2 ** j) * 2 ** j for j in range(R)),
+                          "formula": n0 * sum((len(C) >> j) * 2 ** j for j in range(R)),
                           "formula_simple": len(C) * n0 * math.log2(len(C)),
                           "consultas_reales": cont.consultas, "segundos": t,
                           "ganadora_temperatura": r["config"]["temperatura"]})
@@ -338,7 +339,7 @@ def e4():
         x = [f["C_base"] for f in fs]
         teorica(a, x, [f["formula"] for f in fs], None, "3|C|" if nombre == "tres" else "|C|")
         serie(a, x, [f["consultas_nominales"] for f in fs], color, marca, etiqueta, linea=False)
-    a.lines[0].set_label("n0·Σ ⌈|C|/2^r⌉·2^r (curvas grises)")
+    a.lines[0].set_label("n0·Σ ⌊|C|/2^r⌋·2^r (curvas grises)")
     a.set(xscale="log", yscale="log", xlabel="|C| sin temperatura", ylabel="consultas nominales",
           title="Consultas")
     a.legend(loc="upper left", fontsize=8)
@@ -396,11 +397,14 @@ def e5():
 
 # ---- E6: variante 2, UCB1 frente a los otros repartos ----------------------------
 
+MUNDOS_E6 = 100
+
+
 def e6():
-    """Arrepentimiento simple contra B en 30 mundos sintéticos con ruido 0.3."""
+    """Arrepentimiento simple contra B en 100 mundos sintéticos con ruido 0.3 (la guía pide ≥ 100)."""
     Bs = (64, 160, 320, 640, 1280, 2560)
     filas = []
-    for mundo in range(30):
+    for mundo in range(MUNDOS_E6):
         o = OraculoSintetico(semilla=200 + mundo, ruido=0.3)
         referencia = generar_instancias(3000, semilla=900 + mundo, inicio=10_000)
         opciones, _ = diagnosticar(o, o.datos[:20], k=2)
@@ -432,7 +436,7 @@ def e6():
               for B in xs]
         serie(b, xs, cs, color, marca, nombre)
     a.set(xscale="log", xlabel="presupuesto B (consultas)", ylabel="puntos de precisión perdidos",
-          title="Arrepentimiento simple (promedio de 30 mundos)")
+          title=f"Arrepentimiento simple (promedio de {MUNDOS_E6} mundos)")
     a.legend(loc="upper right", fontsize=8)
     teorica(b, list(Bs), list(Bs), "B")
     b.set(xscale="log", yscale="log", xlabel="presupuesto B", ylabel="consultas usadas",

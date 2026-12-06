@@ -41,15 +41,17 @@ ADA-2026-2-GP01/
 │   ├── reparto.py        Alg. 4: uniforme, adaptativo y UCB1
 │   ├── ucb.py            V2 · UCB1
 │   ├── recocido.py       V3 · recocido simulado
-│   └── sintetico.py      OraculoSintetico y generar_instancias
+│   ├── sintetico.py      OraculoSintetico y generar_instancias
+│   └── reglas.py         OraculoReglas (Ec. 2) y contraejemplo_coordenadas (caso c3)
 ├── notebooks/
 │   ├── variantes.ipynb   entrega final: variantes con el LLM → entrega.json
 │   ├── busqueda.ipynb    primera entrega: proceso de búsqueda documentado
 │   └── evaluacion.ipynb  evalúa entrega.json sobre los datos de prueba
 ├── tests/                test_busqueda.py (1.ª entrega), test_variantes.py (final)
-├── resultados/           registro_busqueda.csv, variantes/, experimentos/
+├── resultados/           registro_busqueda.csv, variantes/, experimentos/, controles/
 ├── demo.py               los 4 algoritmos y las variantes sobre el sintético, en CPU
 ├── experimentos.py       E1–E7: costo medido frente a T(n)
+├── controles.py          casos de control c1–c5 de la guía, con log y resumen
 ├── entrega.json          config entregada (la genera variantes.ipynb)
 └── docs/manual_tecnico.md
 ```
@@ -60,7 +62,7 @@ ADA-2026-2-GP01/
 oraculo.evaluar(config, instancias, semilla) → objeto con .precision, .trazas, .n
 ```
 
-Lo cumplen `oraculo.Oraculo` (el LLM real), `busqueda.sintetico.OraculoSintetico` (CPU) y `busqueda.presupuesto.OraculoContado` (el envoltorio que cuenta consultas). Por eso el mismo código de los algoritmos corre en las pruebas, en la demo y en Colab.
+Lo cumplen `oraculo.Oraculo` (el LLM real), `busqueda.sintetico.OraculoSintetico` (CPU), `busqueda.reglas.OraculoReglas` (el modelo de reglas, para el contraejemplo) y `busqueda.presupuesto.OraculoContado` (el envoltorio que cuenta consultas). Por eso el mismo código de los algoritmos corre en las pruebas, en la demo y en Colab.
 
 ## 3. Funcionamiento
 
@@ -83,7 +85,7 @@ La unidad de costo es la **consulta**: un par (config, instancia, semilla) que e
 | Alg. | Archivo | Idea | Parada | T(n) |
 |---|---|---|---|---|
 | 1 · Backtracking con poda | `backtracking.py` | DFS que fija una ranura por nivel. La cota de un nodo es la precisión de la config parcial (las ranuras sin fijar quedan vacías). Poda si cota ≤ mejor. Los hijos se visitan de mayor a menor cota. | árbol agotado o B | O(\|C\|·n) en el peor caso, porque hay Σ_{d=1..5} k^d = O(k⁵) nodos, cada uno con n consultas |
-| 2 · Successive Halving | `halving.py` | R = ⌈log₂\|C\|⌉ rondas con n_r = n0·2^r instancias (prefijos anidados); pasa la mejor mitad. | queda 1 config | nominal \|C\|·n0·log₂\|C\| (exacto si \|C\| es potencia de 2); el real es menor por el caché |
+| 2 · Successive Halving | `halving.py` | R = ⌊log₂\|C\|⌋ rondas con n_r = n0·2^r instancias (prefijos anidados); pasa la mejor mitad, ⌊\|S_r\|/2⌋. | queda 1 config | nominal \|C\|·n0·log₂\|C\| (exacto si \|C\| es potencia de 2); el real es menor por el caché |
 | 3 · Descenso por coordenadas | `coordenadas.py` | Desde la mejor opción de cada ranura, prueba las opciones de una ranura con las demás fijas y cambia solo si mejora estrictamente. | una iteración sin cambios o `max_iter` | O(I·k_max·n0) |
 | 4 · Reparto de presupuesto | `reparto.py` | Uniforme: m = ⌊B/\|C\|⌋ instancias por config. Adaptativo: Successive Halving con el mayor n0 que cabe en B. Se compara la calidad de la ganadora con el mismo B. | fin de cada método | B consultas como máximo |
 
@@ -182,7 +184,7 @@ Los índices van de 0 a 7 y la temperatura es uno de 0.0, 0.3 o 0.7. `busqueda.v
 | `test_validar_se_cobra` | `validar` también cuenta en el presupuesto. |
 | `test_contador_persiste_en_disco` | Un contador nuevo con la misma `ruta` recupera lo pagado y el registro. |
 | `test_con_temperaturas_triplica_el_espacio` | 32 configs → 96. |
-| `test_halving_con_tope_acepta_96_configs` | Con `n_max`, Successive Halving corre 7 rondas sobre 96 configs sin pasarse de las instancias. |
+| `test_halving_con_tope_acepta_96_configs` | Con `n_max`, Successive Halving corre 6 rondas sobre 96 configs (96, 48, 24, 12, 6, 3) sin pasarse de las instancias. |
 | `test_temperatura_sintetica_solo_empeora` | En el sintético la temperatura solo agrega fallos, y V1 elige 0.0. |
 | `test_ucb1_no_pasa_de_B` / `test_ucb1_reparte_exactamente_B` | UCB1 gasta exactamente B. |
 | `test_ucb1_encuentra_la_limpia` | Sin ruido, UCB1 recomienda la config limpia. |
@@ -192,8 +194,13 @@ Los índices van de 0 a 7 y la temperatura es uno de 0.0, 0.3 o 0.7. `busqueda.v
 | `test_recocido_no_pasa_de_B` | El recocido se detiene en B y devuelve la mejor vista. |
 | `test_fuerza_bruta_cuesta_C_por_n` | La fuerza bruta gasta exactamente \|C\|·n. |
 | `test_backtracking_igual_a_fuerza_bruta_con_k_ranuras` | Con k = 2, 3, 6 y 7 ranuras, el backtracking da el mismo óptimo que la fuerza bruta. |
+| `test_control_eliminacion_sucesiva_32768` | Caso c1: sobre las 32 768 configs, con n0 = 1 y n = 100, 15 rondas y 280 376 consultas. |
+| `test_control_eliminacion_con_temperatura_98304` | Caso c2: sobre las 98 304 configs con temperatura, 16 rondas y 841 428 consultas. |
+| `test_contraejemplo_coordenadas_se_queda_en_1` | Caso c3: los aciertos de las cuatro configs son 1, 0, 0 y 3, y el descenso desde (A1, B1) se queda en 1. |
+| `test_recocido_cruza_el_valle_del_contraejemplo` | Con t0 = 1/n y semilla 1, el recocido llega a (A2, B2) pasando por un vecino peor. |
+| `test_modelo_de_reglas_ecuacion_2` | `OraculoReglas` aplica la Ec. 2: cumple S(c), no toca D(c), y la base S0 cuenta. |
 
-Resultado actual: las 39 pruebas pasan, incluida la validación de `entrega.json`.
+Resultado actual: las 44 pruebas pasan, incluida la validación de `entrega.json`.
 
 ### 5.2 Supuestos
 
@@ -271,7 +278,7 @@ cont_v1 = OraculoContado(campana, 2500, "v1_halving_temperatura")
 
 | Base | Variante | Función | Idea | T(n) en consultas | Garantía |
 |---|---|---|---|---|---|
-| Alg. 2 | V1 · temperatura como decisión | `successive_halving(..., n_max=)` sobre `con_temperaturas(C')` | El espacio pasa de 32 a 32 × 3 = 96 configs. R = ⌈log₂ 96⌉ = 7 rondas; como n0·2^R supera las 100 instancias, n_r = min(n0·2^r, n_max). | nominal n0·Σ_r ⌈\|C\|/2^r⌉·2^r con el tope; con caché, el prefijo ya pagado no se cobra (1 740 reales frente a 3 380 nominales en Colab) | ninguna sobre el óptimo: con el tope, las últimas rondas descartan sobre las mismas instancias |
+| Alg. 2 | V1 · temperatura como decisión | `successive_halving(..., n_max=)` sobre `con_temperaturas(C')` | El espacio pasa de 32 a 32 × 3 = 96 configs. R = ⌊log₂ 96⌋ = 6 rondas; como n0·2^R supera las 100 instancias, n_r = min(n0·2^r, n_max). | nominal Σ_r ⌊\|C\|/2^r⌋·min(n0·2^r, n_max) (Ec. 10); con caché, el prefijo ya pagado no se cobra (1 740 reales frente a 3 180 nominales) | ninguna sobre el óptimo: con el tope, las últimas rondas descartan sobre las mismas instancias |
 | Alg. 4 | V2 · bandidos UCB1 (Auer et al., 2002) | `ucb1`, `reparto_ucb1` | Cada config es un brazo. Primero una tirada por brazo; luego tira el de mayor p̂ + √(2 ln N / n_c). Una tirada = `paso` instancias nuevas del prefijo de esa config. Recomienda la más tirada. | exactamente B (requiere B ≥ \|C\|·paso) | pesar esperado O(Σ ln B / Δ_c), es decir O(√(\|C\|·B·ln B)) en el peor caso |
 | Alg. 3 | V3 · recocido simulado (Kirkpatrick et al., 1983) | `recocido_simulado` | Mismo vecindario que el descenso (cambiar una ranura), pero con un vecino al azar. Acepta Δ ≥ 0 siempre y Δ < 0 con probabilidad exp(Δ/T_t), con T_t = t0·α^t. Recorre las 8 opciones por ranura. Devuelve la mejor vista. | ≤ n·(1 + I) | convergencia al óptimo global solo con enfriamiento logarítmico y tiempo no acotado (Hajek, 1988); con α geométrico e I fijo es una heurística |
 
@@ -284,9 +291,9 @@ Corren sobre el oráculo sintético (CPU, unos 30 s). Cada uno escribe `resultad
 | E1 | backtracking, k = 2..8 ranuras con m = 3 | Fuerza bruta = \|C\|·n exacto. Con un oráculo adversarial en el que las parciales dan 1.0 y las completas 0.5 (no se poda nada), el costo es exactamente n·Σ_{d=1..k} m^d (Ec. 6). |
 | E2 | backtracking, n = 50..3 200 con \|C\| = 32 | Lineal en n y bajo la cota 62·n. A veces cuesta más que la fuerza bruta (115 200 frente a 102 400 con n = 3 200), porque paga los nodos internos. |
 | E3 | Successive Halving, \|C\| = 2⁵..2¹², n0 = 2 | Nominal \|C\|·n0·log₂\|C\| (Ec. 7) y real con caché \|C\|·n0·(R+1)/2 (Ec. 8), los dos exactos. |
-| E4 | V1, \|C\| base 32..1 024, con y sin 3 temperaturas | Para \|C\| que no es potencia de 2, la fórmula exacta es n0·Σ⌈\|C\|/2^r⌉·2^r; la simple \|C\|·n0·log₂\|C\| se queda entre 6 y 10 % corta. |
+| E4 | V1, \|C\| base 32..1 024, con y sin 3 temperaturas | Para \|C\| que no es potencia de 2, la fórmula exacta es n0·Σ⌊\|C\|/2^r⌋·2^r; la simple \|C\|·n0·log₂\|C\| sobreestima entre 5 y 10 %. |
 | E5 | descenso por coordenadas, m = 2..8 | Siempre bajo n0·(1 + I·k·(m−1)) (Ec. 9). |
-| E6 | uniforme, adaptativo y UCB1; B = 64..2 560; 30 mundos con 30 % de ruido | Pesar medio con B = 1 280: UCB1 2,0 puntos, uniforme 4,2, adaptativo 5,0. Con B = 2 560: 1,4, 2,4 y 5,0. |
+| E6 | uniforme, adaptativo y UCB1; B = 64..2 560; **100 mundos** con 30 % de ruido | UCB1 pierde menos que el uniforme en los seis presupuestos. Pesar medio con B = 1 280: UCB1 2,1 puntos, uniforme 3,6, adaptativo 3,8; con B = 2 560: 1,8, 2,2 y 3,8. El adaptativo solo le gana a UCB1 con B = 640 (5,0 frente a 5,7). Tiempo lineal en B (R² 1,000 para UCB1 y 0,992 para el uniforme). |
 | E7 | V3: costo frente a I = 10..320; calidad con igual presupuesto frente al descenso con 8 opciones, 30 mundos | Costo ≤ n·(1 + I), y se aplana cuando el caché cubre los vecinos. Calidad media 80,7 % frente a 79,9 %: gana en 11 mundos, pierde en 12 y empata en 7. |
 
 El tiempo de pared crece igual que las consultas (R² ≥ 0,98 en los casos que siguen la fórmula), porque cada consulta al sintético cuesta lo mismo. Con el LLM, el tiempo es ≈ 2 s por consulta nueva.
@@ -313,8 +320,56 @@ El global solo cobra los pares nuevos. Por eso, dentro de V2, el adaptativo y UC
 | V2 (UCB1, B = 1 600) | 5, 6, 0, 6, 3, 0.0 | 17 % |
 | V3 | **1, 4, 0, 6, 3, 0.0** | **18 %** |
 
-- **V1.** Las tres temperaturas sobreviven parejas hasta la ronda de 96 instancias. Gana T = 0.7 empatada con la primera entrega. Con T > 0 cada medición trae el ruido del muestreo, y elegir el máximo entre candidatas ruidosas favorece a las de mayor varianza. No hay evidencia de que la temperatura ayude.
+- **V1.** Las tres temperaturas sobreviven parejas hasta la ronda de 96 instancias. El notebook corrió con la versión anterior de `halving.py`, que redondeaba la mitad hacia arriba: hizo 7 rondas y reportó 3 380 consultas nominales. Con el redondeo hacia abajo de la versión final (el que exige la guía para el caso c2), la misma corrida tiene 6 rondas y 3 180 nominales. Lo demás no cambia: la ronda 6 medía a las 2 finalistas sobre las mismas 100 instancias ya pagadas (costo real 0) y la ganadora era la primera de la ronda 5, así que el costo real (1 740) y la config ganadora son los mismos. Gana T = 0.7 empatada con la primera entrega. Con T > 0 cada medición trae el ruido del muestreo, y elegir el máximo entre candidatas ruidosas favorece a las de mayor varianza. No hay evidencia de que la temperatura ayude.
 - **V2.** Con B = 1 600, UCB1 elige la config de la primera entrega (17 %), y el uniforme y el adaptativo `2, 3, 0, 0, 3` (14 %). Con B chico los tres empatan. Coincide con E6.
 - **V3.** En 30 iteraciones acepta 8 vecinos, 3 de ellos peores (de 18 % baja a 8 %), y sube por otra ruta hasta `rol 1, estrategia 4`, con 20 % en 50 instancias. Esas dos opciones las había descartado el diagnóstico de la primera entrega. Costó 1 450 consultas propias, bajo la cota 50·31 = 1 550.
 
 **Selección y validación.** La regla fijada antes de correr elige V3 por una instancia (18 % contra 17 %). En validación, la elegida y la de la primera entrega dan **20,7 %** las dos (18 de 87). La config entregada cambia a `1, 4, 0, 6, 3` con temperatura 0.0, pero la diferencia con la anterior está dentro del error de muestreo (≈ ±4 puntos). No es una mejora demostrada. La prueba privada de la primera entrega dio 16,3 % frente a un máximo teórico de 20,1 %. Todo indica que, con este modelo de 1,7B y este catálogo, la precisión todo-o-nada tiene un techo cercano al 20 %, y que lo que limita son las familias que el modelo no cumple con ninguna configuración (`last_word`, `punctuation_dot`, copia literal).
+
+## 9. Casos de control de la guía (`controles.py`)
+
+La guía de la segunda entrega pide casos de control con resultado, tiempo y traza, y un comando para cada uno. `controles.py` los corre en CPU con semilla fija:
+
+```
+python controles.py                      # c1 … c5 (≈ 1 min)
+python controles.py c2 c3                # algunos
+python controles.py --semilla 7 --datos otros.json --salida resultados/controles_otros
+```
+
+| Caso | Pieza | Comprueba | Resultado (semilla 1) |
+|---|---|---|---|
+| c1 | eliminación sucesiva (Alg. 2) | 32 768 configs, n0 = 1, n = 100 → 280 376 consultas | 280 376; 15 rondas; 140 288 generaciones con caché; 1,5 s |
+| c2 | V1 sobre la eliminación sucesiva | 98 304 configs → 841 428 consultas | 841 428; 16 rondas; 420 864 con caché; 5 s |
+| c3 | V3 sobre la búsqueda local | contraejemplo (A1, B1) | coordenadas se queda en 1; óptimo 3; recocido llega a 3 en 67/100 semillas con t0 = 1/n |
+| c4 | V2 sobre el reparto uniforme | B = 160 … 2 560, 100 repeticiones | UCB1 pierde menos en los 5 B (de 11,9 a 2,5 puntos el uniforme; de 10,7 a 1,8 UCB1) |
+| c5 | backtracking (referencia) | igual a la fuerza bruta | misma precisión con 10 de 62 nodos |
+
+**Formatos de salida.**
+
+- `controles.log` (texto, UTF-8). Una línea por evento con la hora; por caso, los parámetros, la traza (rondas con configs, n_r, mejor p̂ y consultas acumuladas; o iteraciones del descenso y del recocido), los totales frente a lo esperado y el tiempo. Al final, la tabla esperado / obtenido / ok / segundos.
+- `resumen.json`. Lista con un objeto por caso: `caso`, `semilla`, `datos`, `resultado`, `esperado`, `ok`, `segundos` y `detalles` (rondas, generaciones con caché, ganadora; tabla de aciertos y tasa de éxito; tabla de arrepentimiento por B).
+- El código de salida es 0 si todos los casos dan `ok`, y 1 si alguno no.
+
+**Datos externos (`--datos`).** JSON con el formato de `datos_visibles.json`: lista de instancias con `id` e `ids`, opcionalmente `split`; también se acepta `{"busqueda": [...], "validacion": [...]}`. El oráculo sintético toma sus familias de los `ids`. c1 y c2 usan las primeras 100 de búsqueda; si hay menos, el esperado se recalcula con Σ ⌊|C|/2^r⌋·mín(2^r, n) y el log lo dice. c3 no depende de los datos.
+
+**Redondeo de la mitad.** `halving.py` se queda con ⌊|S_r|/2⌋ sobrevivientes y hace R = ⌊log₂|C|⌋ rondas, así que en la ronda r quedan ⌊|C|/2^r⌋. Es lo que da las 841 428 consultas de la guía para 98 304 configs; con ⌈·⌉ serían 17 rondas y 841 628. Para |C| potencia de 2 (32 y 32 768) los dos redondeos coinciden, así que la primera entrega no cambia.
+
+### 9.1 Modelo de reglas y contraejemplo (`busqueda/reglas.py`)
+
+`OraculoReglas` implementa la Ecuación 2 con conjuntos explícitos: S(o) (familias que la opción hace cumplir), D(o) (familias que rompe) y S0 (las que el modelo cumple solo). Una instancia acierta si R(x) ⊆ S(c) y R(x) ∩ D(c) = ∅. Tiene la interfaz de los otros oráculos, así que `descenso_coordenadas` y `recocido_simulado` corren sobre él con `ranuras=["A", "B"]`.
+
+`contraejemplo_coordenadas(t)` arma el caso c3. Hay dos ranuras, A y B, cada una con dos opciones:
+
+- S(A1) = S(B1) = {w}.
+- S(A2) = {u1} y D(A2) = {w}.
+- S(B2) = {u2} y D(B2) = {w}.
+
+Hay una instancia x° que exige {w} y t copias de x* que exigen {u1, u2}.
+
+| | B1 | B2 |
+|---|---|---|
+| **A1** | 1 | 0 |
+| **A2** | 0 | t |
+
+Desde (A1, B1) cualquier cambio de una ranura baja a 0, así que el descenso para en 1. El óptimo (A2, B2) exige cambiar las dos ranuras a la vez, y la razón local/global es 1/t. El recocido usa su lógica sin cambios, con t0 = 1/n: perder una instancia se acepta al principio con probabilidad e⁻¹, la misma regla que t0 = 0,05 con n = 50 en el notebook. Con t = 3 e I = 30 llega al óptimo en 67 de 100 semillas; con t0 = 0,05, en 1; con 0,10, en 13. La tasa sale de 100 semillas seguidas, no de una semilla elegida.
+

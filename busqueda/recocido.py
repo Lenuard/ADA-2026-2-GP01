@@ -33,7 +33,7 @@ from .presupuesto import PresupuestoAgotado
 
 
 def recocido_simulado(oraculo, instancias, inicio, opciones=None, t0=0.05, alfa=0.9,
-                      max_iter=40, semilla_busqueda=0, semilla=1):
+                      max_iter=40, semilla_busqueda=0, semilla=1, ranuras=RANURAS):
     """Recocido simulado desde `inicio`, cambiando una ranura por paso.
 
     Parameters
@@ -48,6 +48,8 @@ def recocido_simulado(oraculo, instancias, inicio, opciones=None, t0=0.05, alfa=
         Fija qué vecinos se proponen y qué empeoramientos se aceptan.
     semilla:
         La del oráculo, como en los otros algoritmos.
+    ranuras:
+        Coordenadas del vecindario; por defecto, las cinco del oráculo.
 
     Returns
     -------
@@ -57,8 +59,8 @@ def recocido_simulado(oraculo, instancias, inicio, opciones=None, t0=0.05, alfa=
         y agotado.
     """
     if opciones is None:
-        opciones = {r: list(range(N_OPCIONES)) for r in RANURAS}
-    ranuras = [r for r in RANURAS if len(opciones[r]) > 1]
+        opciones = {r: list(range(N_OPCIONES)) for r in ranuras}
+    ranuras = [r for r in ranuras if len(opciones[r]) > 1]
     rng = random.Random(semilla_busqueda)
 
     actual = dict(inicio)

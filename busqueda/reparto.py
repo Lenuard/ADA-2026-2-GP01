@@ -4,7 +4,7 @@ reparto.py — Algoritmo 4: reparto uniforme frente a adaptativo con el mismo B.
 - Uniforme: las |C| configs reciben m = ⌊B/|C|⌋ instancias cada una, y se
   queda la de mayor precisión. B = |C|·m.
 - Adaptativo: Successive Halving con el mayor n0 tal que el costo nominal
-  |C|·n0·⌈log₂|C|⌉ quepa en B. Gasta poco en las configs que caen pronto y
+  |C|·n0·⌊log₂|C|⌋ quepa en B. Gasta poco en las configs que caen pronto y
   mucho en las finalistas.
 - UCB1 (variante 2, en `ucb.py`): reparte las B consultas una a una según
   intervalos de confianza, sin rondas fijas.

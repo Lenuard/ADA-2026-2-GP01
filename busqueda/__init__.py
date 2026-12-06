@@ -35,6 +35,7 @@ from .espacio import (
 from .halving import rondas, successive_halving
 from .presupuesto import OraculoContado, PresupuestoAgotado
 from .recocido import recocido_simulado
+from .reglas import OraculoReglas, contraejemplo_coordenadas
 from .reparto import comparar_repartos, n0_adaptativo, reparto_adaptativo, reparto_uniforme
 from .trazas import diagnosticar
 from .ucb import reparto_ucb1, ucb1
