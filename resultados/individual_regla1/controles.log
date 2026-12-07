@@ -1,0 +1,32 @@
+08:54:12  Casos de control · G1 Oráculo · semilla 1 · datos: datos_visibles.json
+08:54:12    100 instancias de búsqueda, 87 de validación, 50 familias
+08:54:12  
+08:54:12  c1 · eliminación sucesiva sobre las 32 768 configs (temperatura 0.0)
+08:54:12    |C| = 32768 configs, n0 = 1, n = 100 instancias de búsqueda, oráculo sintético semilla 1, ruido 10 %
+08:54:15    ronda  configs      n   mejor p̂   consultas acumuladas
+08:54:15        0    32768      1    100.0 %          32768
+08:54:15        1    16384      2    100.0 %          65536
+08:54:15        2     8192      4    100.0 %          98304
+08:54:15        3     4096      8    100.0 %         131072
+08:54:15        4     2048     16    100.0 %         163840
+08:54:15        5     1024     32     90.6 %         196608
+08:54:15        6      512     64     93.8 %         229376
+08:54:15        7      256    100     92.0 %         254976
+08:54:15        8      128    100     92.0 %         267776
+08:54:15        9       64    100     92.0 %         274176
+08:54:15       10       32    100     92.0 %         277376
+08:54:15       11       16    100     92.0 %         278976
+08:54:15       12        8    100     92.0 %         279776
+08:54:15       13        4    100     92.0 %         280176
+08:54:15       14        2    100     92.0 %         280376
+08:54:15    consultas (cada ronda paga sus n_r instancias): 280376
+08:54:15    fórmula Σ ⌊|C|/2^r⌋·mín(2^r, n):                 280376
+08:54:15    total de la guía:                                280376
+08:54:15    generaciones nuevas con caché (prefijos ya pagados): 142120
+08:54:15    regla 1 · ganadora de la última ronda: {'rol': 2, 'estrategia': 4, 'formato': 0, 'estilo': 7, 'cierre': 5, 'temperatura': 0.0}  p̂ = 92.0 %
+08:54:15      ningún cambio de una ranura sube la precisión
+08:54:15      vecinos probados: 35 · consultas de la regla 1: 3500 (aparte de las 280376)
+08:54:15    ganadora: {'rol': 2, 'estrategia': 4, 'formato': 0, 'estilo': 7, 'cierre': 5, 'temperatura': 0.0}  p̂ = 92.0 % en 100 inst · 3.31 s
+08:54:15  
+08:54:15  caso  esperado      obtenido      ok   segundos
+08:54:15  c1    280 376       280 376       sí      3.31

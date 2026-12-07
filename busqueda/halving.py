@@ -27,6 +27,7 @@ pero sobre instancias ya pagadas, así que su costo real es 0.
 
 import math
 
+from .espacio import RANURAS
 from .presupuesto import PresupuestoAgotado
 
 
@@ -71,7 +72,12 @@ def successive_halving(oraculo, configs, instancias, n0, semilla=1, n_max=None):
                                       for r in range(R)),
         "historia": [],
         "agotado": False,
+        "consultas_regla1": 0,
+        "evaluadas_regla1": 0,
+        "cambios_regla1": [],
     }
+    # índices que aparecen en el espacio, por ranura: la regla 1 no sale de él.
+    opciones = {k: sorted({c[k] for c in configs}) for k in RANURAS if configs and k in configs[0]}
     try:
         for r in range(R):
             n_r = min(n0 * 2 ** r, tope)
@@ -80,13 +86,48 @@ def successive_halving(oraculo, configs, instancias, n0, semilla=1, n_max=None):
                 (oraculo.evaluar(c, lote, semilla=semilla).precision, c) for c in vivos
             ]
             salida["consultas_nominales"] += len(vivos) * n_r
-            # sort estable: a igual precisión pasa la que venía antes.
-            puntajes.sort(key=lambda par: -par[0])
-            vivos = [c for _, c in puntajes[: max(1, len(vivos) // 2)]]
-            salida["historia"].append({"ronda": r, "n": n_r, "evaluadas": len(puntajes),
+            evaluadas = len(puntajes)
+            vivos, puntajes = pasan(oraculo, puntajes, len(vivos), r == R - 1, lote,
+                                    opciones, semilla, salida)
+            salida["historia"].append({"ronda": r, "n": n_r, "evaluadas": evaluadas,
                                        "mejor": puntajes[0][0],
                                        "nominales": salida["consultas_nominales"]})
             salida["config"], salida["precision"] = puntajes[0][1], puntajes[0][0]
     except PresupuestoAgotado:
         salida["agotado"] = True
     return salida
+
+
+def pasan(oraculo, puntajes, n_vivos, ultima, lote, opciones, semilla, salida):
+    """Decide qué configs pasan de una ronda a la siguiente.
+
+    Pasa la mejor mitad, ⌊|S_r|/2⌋ (al menos una). Regla 1 (sustentación individual):
+    al salir de la última ronda se prueba cambiar el índice de una sola ranura de la
+    ganadora; si la precisión sobre el lote de esa ronda (las 100 instancias) sube, se
+    acepta, y se sigue hasta que ningún cambio suba. Las consultas de este ajuste se
+    cuentan aparte, en `consultas_regla1`, para no mezclarlas con las de la fórmula.
+    """
+    # sort estable: a igual precisión pasa la que venía antes.
+    puntajes = sorted(puntajes, key=lambda par: -par[0])
+    vivos = [c for _, c in puntajes[: max(1, n_vivos // 2)]]
+    if not ultima:
+        return vivos, puntajes
+
+    p_mejor, mejor = puntajes[0]
+    salida["precision_antes_regla1"], salida["config_antes_regla1"] = p_mejor, mejor
+    cambio = True
+    while cambio:
+        cambio = False
+        for ranura in opciones:
+            for o in opciones[ranura]:
+                if o == mejor[ranura]:
+                    continue
+                cand = {**mejor, ranura: o}
+                p = oraculo.evaluar(cand, lote, semilla=semilla).precision
+                salida["consultas_regla1"] += len(lote)
+                salida["evaluadas_regla1"] += 1
+                if p > p_mejor:
+                    p_mejor, mejor, cambio = p, cand, True
+                    salida["cambios_regla1"].append({"ranura": ranura, "opcion": o,
+                                                     "precision": p})
+    return [mejor], [(p_mejor, mejor)] + puntajes[1:]

@@ -1,0 +1,26 @@
+[
+ {
+  "caso": "c1",
+  "semilla": 1,
+  "datos": "datos_visibles.json",
+  "resultado": 280376,
+  "esperado": 280376,
+  "ok": true,
+  "segundos": 3.311517999973148,
+  "detalles": {
+   "rondas": 15,
+   "configs": 32768,
+   "n": 100,
+   "con_cache": 142120,
+   "ganadora": {
+    "rol": 2,
+    "estrategia": 4,
+    "formato": 0,
+    "estilo": 7,
+    "cierre": 5,
+    "temperatura": 0.0
+   },
+   "precision": 0.92
+  }
+ }
+]

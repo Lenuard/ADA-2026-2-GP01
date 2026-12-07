@@ -133,6 +133,16 @@ def _eliminacion(args, caso, configs, descripcion):
         log.info("  total de la guía:                                %d", GUIA[caso])
         esperado = GUIA[caso]
     log.info("  generaciones nuevas con caché (prefijos ya pagados): %d", contado.consultas)
+    if "config_antes_regla1" in r:
+        log.info("  regla 1 · ganadora de la última ronda: %s  p̂ = %.1f %%",
+                 r["config_antes_regla1"], 100 * r["precision_antes_regla1"])
+        for c in r["cambios_regla1"]:
+            log.info("    acepta %s = %d → p̂ = %.1f %%", c["ranura"], c["opcion"],
+                     100 * c["precision"])
+        if not r["cambios_regla1"]:
+            log.info("    ningún cambio de una ranura sube la precisión")
+        log.info("    vecinos probados: %d · consultas de la regla 1: %d (aparte de las %d)",
+                 r["evaluadas_regla1"], r["consultas_regla1"], r["consultas_nominales"])
     log.info("  ganadora: %s  p̂ = %.1f %% en %d inst · %.2f s",
              r["config"], 100 * r["precision"], r["historia"][-1]["n"], seg)
     return {"resultado": r["consultas_nominales"], "esperado": esperado,
