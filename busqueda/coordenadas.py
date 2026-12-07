@@ -22,7 +22,7 @@ from .presupuesto import PresupuestoAgotado
 
 
 def descenso_coordenadas(oraculo, opciones, instancias, inicio=None, max_iter=10, semilla=1,
-                         ranuras=RANURAS):
+                         ranuras=RANURAS, regla1=True):
     """Mejora una ranura a la vez hasta converger o agotar `max_iter`.
 
     `inicio` por defecto es la primera opción conservada de cada ranura (la
@@ -42,24 +42,67 @@ def descenso_coordenadas(oraculo, opciones, instancias, inicio=None, max_iter=10
             inicio["temperatura"] = TEMPERATURA
     actual = dict(inicio)
     salida = {"config": actual, "precision": None, "iteraciones": 0,
-              "convergio": False, "agotado": False}
+              "convergio": False, "agotado": False,
+              "pasadas_regla1": 0, "evaluadas_regla1": 0, "cambios_regla1": []}
     try:
         mejor = oraculo.evaluar(actual, instancias, semilla=semilla).precision
         salida["precision"] = mejor
         for it in range(1, max_iter + 1):
             salida["iteraciones"] = it
             cambio = False
-            for ranura in ranuras:
-                for cand in vecinos(actual, ranura, opciones):
-                    if cand[ranura] == actual[ranura]:
-                        continue
-                    p = oraculo.evaluar(cand, instancias, semilla=semilla).precision
-                    if p > mejor:
-                        actual, mejor, cambio = cand, p, True
-                        salida["config"], salida["precision"] = actual, mejor
+            for i, ranura in enumerate(ranuras):
+                fin_de_pasada = regla1 and i == len(ranuras) - 1
+                actual, mejor, cambio_r = elegir_indice(oraculo, actual, mejor, ranura, opciones,
+                                                        instancias, semilla, ranuras,
+                                                        fin_de_pasada, salida)
+                if cambio_r:
+                    cambio = True
+                    salida["config"], salida["precision"] = actual, mejor
             if not cambio:
                 salida["convergio"] = True
                 break
     except PresupuestoAgotado:
         salida["agotado"] = True
     return salida
+
+
+def elegir_indice(oraculo, actual, mejor, ranura, opciones, instancias, semilla, ranuras,
+                  fin_de_pasada, salida):
+    """Con las otras ranuras fijas, elige el índice de la ranura en turno.
+
+    Prueba cada opción de `ranura` y se queda con la primera que mejore estrictamente.
+    Regla 1 (sustentación individual): al terminar la pasada (`fin_de_pasada`, la última
+    ranura del turno), se prueba además un índice nuevo en cualquier ranura, no solo en
+    la del turno; de todos esos vecinos se toma el de mayor precisión y se acepta si sube.
+
+    Returns
+    -------
+    tuple
+        (config, precisión, True si hubo algún cambio).
+    """
+    cambio = False
+    for cand in vecinos(actual, ranura, opciones):
+        if cand[ranura] == actual[ranura]:
+            continue
+        p = oraculo.evaluar(cand, instancias, semilla=semilla).precision
+        if p > mejor:
+            actual, mejor, cambio = cand, p, True
+    if not fin_de_pasada:
+        return actual, mejor, cambio
+
+    salida["pasadas_regla1"] += 1
+    mejor_vecino, p_vecino = None, mejor
+    for r in ranuras:
+        for cand in vecinos(actual, r, opciones):
+            if cand[r] == actual[r]:
+                continue
+            p = oraculo.evaluar(cand, instancias, semilla=semilla).precision
+            salida["evaluadas_regla1"] += 1
+            if p > p_vecino:
+                mejor_vecino, p_vecino = cand, p
+    if mejor_vecino is not None:
+        r = next(k for k in ranuras if mejor_vecino[k] != actual[k])
+        salida["cambios_regla1"].append({"ranura": r, "opcion": mejor_vecino[r],
+                                         "precision": p_vecino})
+        actual, mejor, cambio = mejor_vecino, p_vecino, True
+    return actual, mejor, cambio

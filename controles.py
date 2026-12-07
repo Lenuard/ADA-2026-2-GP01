@@ -313,7 +313,42 @@ def c5(args):
                          "consultas_bt": bt_cont.consultas, "consultas_fb": fb_cont.consultas}}
 
 
-CASOS = {"c1": c1, "c2": c2, "c3": c3, "c4": c4, "c5": c5}
+def c6(args):
+    """Búsqueda local (descenso por coordenadas) sobre las 32 768 configs, con la regla 1."""
+    o = armar_oraculo(args)
+    inst = o.datos[:100]
+    opciones = {r: list(range(N_OPCIONES)) for r in RANURAS}
+    log.info("c6 · búsqueda local (descenso por coordenadas) sobre las 32 768 configs (temperatura 0.0)")
+    log.info("  n = %d instancias de búsqueda, oráculo sintético semilla %d, ruido %.0f %%",
+             len(inst), args.semilla, 100 * o.ruido)
+    base = descenso_coordenadas(OraculoContado(o, 10**12, "sin_regla1"), opciones, inst,
+                                regla1=False)
+    log.info("  sin la regla 1 (entrega):  %s  p̂ = %.1f %%  · %d iteraciones",
+             base["config"], 100 * base["precision"], base["iteraciones"])
+    cont = OraculoContado(o, 10**12, "regla1")
+    t = time.perf_counter()
+    r = descenso_coordenadas(cont, opciones, inst)
+    seg = time.perf_counter() - t
+    log.info("  regla 1 · al terminar cada pasada se prueba un índice nuevo en cualquier ranura")
+    for c in r["cambios_regla1"]:
+        log.info("    acepta %s = %d → p̂ = %.1f %%", c["ranura"], c["opcion"],
+                 100 * c["precision"])
+    if not r["cambios_regla1"]:
+        log.info("    al final de ninguna pasada sube la precisión")
+    log.info("    pasadas: %d · vecinos probados por la regla 1: %d · consultas totales: %d",
+             r["pasadas_regla1"], r["evaluadas_regla1"], cont.consultas)
+    log.info("  elegida: %s  p̂ = %.1f %% en %d inst · %d iteraciones · %.2f s",
+             r["config"], 100 * o.evaluar(r["config"], inst).precision, len(inst),
+             r["iteraciones"], seg)
+    # La regla 1 puede llevar a otro óptimo local (mejor o peor que el de la entrega):
+    # el caso pide que converja y reporta las dos precisiones.
+    return {"resultado": r["precision"], "esperado": "converge",
+            "ok": r["convergio"], "segundos": seg,
+            "detalles": {"config": r["config"], "sin_regla1": base["config"],
+                         "cambios_regla1": r["cambios_regla1"], "consultas": cont.consultas}}
+
+
+CASOS = {"c1": c1, "c2": c2, "c3": c3, "c4": c4, "c5": c5, "c6": c6}
 
 
 # ---- principal -----------------------------------------------------------------
@@ -334,7 +369,7 @@ def main(argv=None):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")  # consolas de Windows en cp1252
     p = argparse.ArgumentParser(description="Casos de control de la segunda entrega (G1).")
-    p.add_argument("casos", nargs="*", metavar="caso", help="c1 c2 c3 c4 c5 (por defecto, todos)")
+    p.add_argument("casos", nargs="*", metavar="caso", help="c1 c2 c3 c4 c5 c6 (por defecto, todos)")
     p.add_argument("--semilla", type=int, default=1, help="semilla del oráculo sintético")
     p.add_argument("--datos", help="JSON de instancias con el formato de datos_visibles.json")
     p.add_argument("--salida", default=str(RAIZ / "resultados" / "controles"),

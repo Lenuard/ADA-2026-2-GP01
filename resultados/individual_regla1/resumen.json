@@ -6,7 +6,7 @@
   "resultado": 280376,
   "esperado": 280376,
   "ok": true,
-  "segundos": 3.311517999973148,
+  "segundos": 3.2002748000086285,
   "detalles": {
    "rondas": 15,
    "configs": 32768,
@@ -21,6 +21,35 @@
     "temperatura": 0.0
    },
    "precision": 0.92
+  }
+ },
+ {
+  "caso": "c6",
+  "semilla": 1,
+  "datos": "datos_visibles.json",
+  "resultado": 0.87,
+  "esperado": "converge",
+  "ok": true,
+  "segundos": 0.11296879994915798,
+  "detalles": {
+   "config": {
+    "rol": 2,
+    "estrategia": 0,
+    "formato": 0,
+    "estilo": 7,
+    "cierre": 1,
+    "temperatura": 0.0
+   },
+   "sin_regla1": {
+    "rol": 2,
+    "estrategia": 0,
+    "formato": 0,
+    "estilo": 7,
+    "cierre": 1,
+    "temperatura": 0.0
+   },
+   "cambios_regla1": [],
+   "consultas": 6400
   }
  }
 ]
